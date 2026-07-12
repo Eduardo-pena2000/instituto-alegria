@@ -16,7 +16,7 @@ const stats = [
 const levels = [
   {
     title: 'Preescolar',
-    ages: '3 – 6 años',
+    ages: '1 – 6 años (incluye Maternal)',
     desc: 'Desarrollo integral a través del juego, la creatividad y la exploración. Preparamos a los pequeños para una vida de aprendizaje.',
     img: 'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=600&q=80',
     color: 'from-pink-500 to-rose-600',
@@ -25,7 +25,7 @@ const levels = [
   },
   {
     title: 'Primaria',
-    ages: '6 – 12 años',
+    ages: '6 – 12 años (al 31 dic.)',
     desc: 'Formación académica sólida en un ambiente motivador. Fomentamos el pensamiento crítico y el amor por el conocimiento.',
     img: 'https://images.unsplash.com/photo-1577896851231-70ef18881754?w=600&q=80',
     color: 'from-blue-500 to-indigo-600',
@@ -34,7 +34,7 @@ const levels = [
   },
   {
     title: 'Secundaria',
-    ages: '12 – 15 años',
+    ages: '12 – 15 años (al 31 dic.)',
     desc: 'Preparamos adolescentes para los retos del futuro con una educación integral, valores y habilidades para la vida.',
     img: 'https://images.unsplash.com/photo-1509062522246-3755977927d7?w=600&q=80',
     color: 'from-green-500 to-emerald-600',
@@ -143,13 +143,7 @@ export default function Home() {
               >
                 Inscribirse ahora <ArrowRight className="w-5 h-5" />
               </Link>
-              <Link
-                to="/pago"
-                className="inline-flex items-center gap-2 border-2 border-white/30 hover:border-white/60 hover:bg-white/10 text-white font-semibold py-4 px-7 rounded-2xl transition-all"
-              >
-                <CreditCard className="w-4 h-4" />
-                Pagar Colegiatura
-              </Link>
+
             </div>
           </div>
         </div>

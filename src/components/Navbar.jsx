@@ -75,13 +75,7 @@ export default function Navbar() {
               <User className="w-4 h-4" />
               Portal Padres
             </Link>
-            <Link
-              to="/pago"
-              className="hidden sm:flex items-center gap-2 bg-[#166534] hover:bg-[#15742f] text-white font-semibold text-sm py-2 px-4 rounded-xl transition-colors shadow-md"
-            >
-              <CreditCard className="w-4 h-4" />
-              Pagar Colegiatura
-            </Link>
+
 
             <button
               onClick={() => setOpen(!open)}
@@ -129,13 +123,7 @@ export default function Navbar() {
                 Admin
               </Link>
             </div>
-            <Link
-              to="/pago"
-              className="flex items-center justify-center gap-2 bg-[#166534] hover:bg-[#15742f] text-white font-semibold text-sm py-3 px-4 rounded-xl w-full mt-3 transition-colors"
-            >
-              <CreditCard className="w-4 h-4" />
-              Pagar Colegiatura en Línea
-            </Link>
+
           </div>
         </div>
       )}

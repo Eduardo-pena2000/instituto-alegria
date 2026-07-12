@@ -7,8 +7,8 @@ const levels = [
     id: 'preescolar',
     title: 'Preescolar',
     emoji: '🌱',
-    ages: '3 a 6 años',
-    grades: 'Kínder 1, 2 y 3',
+    ages: '1 a 6 años',
+    grades: 'Maternal, Kínder 1, 2 y 3',
     img: 'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=800&q=80',
     color: 'from-pink-500 to-rose-500',
     bgLight: 'bg-pink-50',
@@ -31,6 +31,7 @@ const levels = [
       'Área de juegos y exploración',
       'Actividades lúdicas y creativas',
       'Programa de adaptación gradual',
+      'Atención desde Maternal (1 año)',
     ],
     schedule: '8:00 am – 1:00 pm',
     tuition: 'Desde $1,500',
@@ -39,7 +40,7 @@ const levels = [
     id: 'primaria',
     title: 'Primaria',
     emoji: '📚',
-    ages: '6 a 12 años',
+    ages: '6 a 12 años (cumplidos al 31 dic.)',
     grades: '1° a 6° grado',
     img: 'https://images.unsplash.com/photo-1577896851231-70ef18881754?w=800&q=80',
     color: 'from-blue-500 to-indigo-500',
@@ -73,7 +74,7 @@ const levels = [
     id: 'secundaria',
     title: 'Secundaria',
     emoji: '🎓',
-    ages: '12 a 15 años',
+    ages: '12 a 15 años (cumplidos al 31 dic.)',
     grades: '1° a 3° grado',
     img: 'https://images.unsplash.com/photo-1509062522246-3755977927d7?w=800&q=80',
     color: 'from-green-500 to-emerald-500',
@@ -220,8 +221,8 @@ export default function Levels() {
                   <Link to="/admisiones" className="btn-primary text-sm py-2.5 px-5">
                     Inscribirse
                   </Link>
-                  <Link to="/pago" className="btn-outline text-sm py-2.5 px-5">
-                    Pagar colegiatura
+                  <Link to="/portal" className="btn-outline text-sm py-2.5 px-5">
+                    Portal de Padres
                   </Link>
                 </div>
               </div>

@@ -45,7 +45,6 @@ function clearParentSession() {
 // ── Login ──
 function ParentLogin({ onLogin }) {
     const [curp, setCurp] = useState('')
-    const [pin, setPin] = useState('')
     const [error, setError] = useState('')
     const [loading, setLoading] = useState(false)
 
@@ -57,7 +56,7 @@ function ParentLogin({ onLogin }) {
             const res = await fetch(`${API_URL}/api/auth/parent/login`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ curp, pin }),
+                body: JSON.stringify({ curp }),
             })
             if (!res.ok) {
                 const data = await res.json()
@@ -118,23 +117,7 @@ function ParentLogin({ onLogin }) {
                             </div>
                         </div>
 
-                        <div>
-                            <label className="block text-xs font-bold text-gray-500 uppercase tracking-widest mb-2">
-                                PIN de Acceso
-                            </label>
-                            <div className="relative group">
-                                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 group-focus-within:text-[#1e3166] transition-colors" />
-                                <input
-                                    type="password"
-                                    value={pin}
-                                    onChange={e => { setPin(e.target.value); setError('') }}
-                                    placeholder="Ingresa tu PIN de 4 dígitos"
-                                    maxLength={4}
-                                    required
-                                    className="w-full pl-12 pr-4 py-4 rounded-xl bg-gray-50 border-2 border-gray-100 focus:border-[#1e3166] focus:bg-white text-base font-mono font-medium text-gray-800 outline-none transition-all placeholder:text-gray-300 placeholder:font-sans tracking-wider"
-                                />
-                            </div>
-                        </div>
+
 
                         {error && (
                             <div className="flex items-start gap-2 p-4 bg-red-50 border border-red-100 rounded-xl text-sm text-red-600">

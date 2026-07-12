@@ -29,7 +29,6 @@ export default function Footer() {
               className="inline-flex items-center gap-2 mt-4 text-blue-400 hover:text-blue-300 transition-colors text-sm"
             >
               <Facebook className="w-4 h-4" />
-              Síguenos en Facebook
             </a>
           </div>
 
@@ -43,7 +42,6 @@ export default function Footer() {
                 { to: '/niveles', label: 'Niveles Educativos' },
                 { to: '/galeria', label: 'Instalaciones' },
                 { to: '/admisiones', label: 'Admisiones' },
-                { to: '/pago', label: 'Pagar Colegiatura' },
                 { to: '/contacto', label: 'Contacto' },
               ].map(({ to, label }) => (
                 <li key={to}>
@@ -110,12 +108,7 @@ export default function Footer() {
               </li>
             </ul>
 
-            <Link
-              to="/pago"
-              className="mt-6 inline-flex items-center gap-2 bg-gold-500 hover:bg-gold-600 text-white text-sm font-semibold py-2.5 px-5 rounded-xl transition-colors"
-            >
-              Pagar Colegiatura
-            </Link>
+
           </div>
         </div>
 

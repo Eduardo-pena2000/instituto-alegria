@@ -36,12 +36,9 @@ router.post('/admin/login', async (req, res) => {
 // POST /api/auth/parent/login
 router.post('/parent/login', async (req, res) => {
   try {
-    const { curp, pin } = req.body
+    const { curp } = req.body
     if (!curp || curp.length !== 18) {
-      return res.status(400).json({ error: 'CURP inválido (debe ser de 18 caracteres)' })
-    }
-    if (!pin || pin.length < 4) {
-      return res.status(400).json({ error: 'PIN requerido (mínimo 4 caracteres)' })
+      return res.status(400).json({ error: 'CURP inválida (debe ser de 18 caracteres)' })
     }
 
     const student = await prisma.student.findUnique({
@@ -49,12 +46,7 @@ router.post('/parent/login', async (req, res) => {
     })
 
     if (!student) {
-      return res.status(401).json({ error: 'CURP o PIN incorrecto' })
-    }
-
-    const pinValid = await bcrypt.compare(pin, student.pin)
-    if (!pinValid) {
-      return res.status(401).json({ error: 'CURP o PIN incorrecto' })
+      return res.status(401).json({ error: 'CURP no encontrada' })
     }
 
     const token = jwt.sign(
