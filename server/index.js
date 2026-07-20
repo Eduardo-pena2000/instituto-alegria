@@ -311,9 +311,9 @@ if (process.env.TWILIO_ACCOUNT_SID) {
 }
 
 // ── Start server ───────────────────────────────────────────
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
   console.log(`\nInstituto Alegria — API Server`)
-  console.log(`Running on http://localhost:${PORT}`)
+  console.log(`Running on http://0.0.0.0:${PORT}`)
   console.log(`Endpoints:`)
   console.log(`  POST /api/auth/admin/login`)
   console.log(`  POST /api/auth/parent/login`)
