@@ -5,7 +5,22 @@ import { getTuitionStatus } from '../shared/helpers.js'
 export async function checkAndSendReminders() {
   console.log(`[${new Date().toISOString()}] Checking tuition reminders...`)
 
-  const students = await prisma.student.findMany()
+  const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000)
+
+  // Fetch all data in 2 queries instead of N+1
+  const [students, recentNotifications] = await Promise.all([
+    prisma.student.findMany(),
+    prisma.whatsAppNotification.findMany({
+      where: { createdAt: { gte: oneDayAgo } },
+      select: { studentId: true, type: true },
+    }),
+  ])
+
+  // Build lookup set for fast checking
+  const notifiedSet = new Set(
+    recentNotifications.map(n => `${n.studentId}:${n.type}`)
+  )
+
   let sent = 0
   let failed = 0
   let skipped = 0
@@ -17,15 +32,7 @@ export async function checkAndSendReminders() {
     if (status.type === 'vigente') continue
 
     // Check if we already sent this type of notification in the last 24h
-    const recentNotification = await prisma.whatsAppNotification.findFirst({
-      where: {
-        studentId: student.id,
-        type: status.type,
-        createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
-      },
-    })
-
-    if (recentNotification) {
+    if (notifiedSet.has(`${student.id}:${status.type}`)) {
       skipped++
       continue
     }

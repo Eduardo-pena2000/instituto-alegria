@@ -2,7 +2,7 @@ import { Router } from 'express'
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import prisma from '../lib/prisma.js'
-import { authenticateAdmin } from '../middleware/auth.js'
+import { authenticateAdmin, authenticateParent } from '../middleware/auth.js'
 
 const router = Router()
 
@@ -96,16 +96,16 @@ router.put('/admin/change-password', authenticateAdmin, async (req, res) => {
   }
 })
 
-// PUT /api/auth/parent/change-pin
-router.put('/parent/change-pin', async (req, res) => {
+// PUT /api/auth/parent/change-pin — requires parent authentication
+router.put('/parent/change-pin', authenticateParent, async (req, res) => {
   try {
-    const { curp, currentPin, newPin } = req.body
-    if (!curp || !currentPin || !newPin || newPin.length < 4) {
+    const { currentPin, newPin } = req.body
+    if (!currentPin || !newPin || newPin.length < 4) {
       return res.status(400).json({ error: 'El nuevo PIN debe tener al menos 4 caracteres' })
     }
 
     const student = await prisma.student.findUnique({
-      where: { curp: curp.toUpperCase() },
+      where: { id: req.user.studentId },
     })
     if (!student) {
       return res.status(404).json({ error: 'Alumno no encontrado' })

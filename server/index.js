@@ -9,10 +9,10 @@ import express from 'express'
 import cors from 'cors'
 import helmet from 'helmet'
 import rateLimit from 'express-rate-limit'
-import Stripe from 'stripe'
 import { config } from 'dotenv'
 import { z } from 'zod'
 import prisma from './lib/prisma.js'
+import stripe from './lib/stripe.js'
 import { getCurrentTuitionCents } from './shared/tuition.js'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -52,7 +52,6 @@ if (!process.env.STRIPE_WEBHOOK_SECRET) {
 const app = express()
 app.set('trust proxy', 1)
 const PORT = process.env.PORT || 3001
-const stripe = process.env.STRIPE_SECRET_KEY ? new Stripe(process.env.STRIPE_SECRET_KEY) : null
 
 // ── Security middleware ────────────────────────────────────
 app.use(helmet({
@@ -226,7 +225,6 @@ app.use('/api/store', storeRoutes)
 
 // Stripe PaymentIntent creation
 const PaymentIntentSchema = z.object({
-  level: z.enum(['preescolar', 'primaria', 'secundaria']),
   studentName: z.string().min(1).max(200),
   grade: z.string().max(50).optional().default(''),
   parentEmail: z.string().email().optional(),

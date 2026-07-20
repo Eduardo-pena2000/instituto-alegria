@@ -1,12 +1,29 @@
 import { Router } from 'express'
 import { randomUUID } from 'crypto'
-import Stripe from 'stripe'
 import prisma from '../lib/prisma.js'
+import stripe from '../lib/stripe.js'
 import { getCurrentTuition } from '../shared/tuition.js'
 import { authenticateAdmin, authenticateAny } from '../middleware/auth.js'
 
 const router = Router()
-const stripe = process.env.STRIPE_SECRET_KEY ? new Stripe(process.env.STRIPE_SECRET_KEY) : null
+
+function calculateNextUltimoPago(currentUltimoPagoStr) {
+  const todayStr = new Date().toISOString().split('T')[0];
+  if (!currentUltimoPagoStr) return todayStr;
+  
+  const currentVencimiento = new Date(currentUltimoPagoStr);
+  currentVencimiento.setDate(currentVencimiento.getDate() + 30);
+  const hoy = new Date();
+  
+  if (currentVencimiento > hoy) {
+    // Alumno está al corriente, el pago adelanta un mes a partir de su último pago registrado
+    const nextPago = new Date(currentUltimoPagoStr);
+    nextPago.setDate(nextPago.getDate() + 30);
+    return nextPago.toISOString().split('T')[0];
+  }
+  // Alumno tiene adeudo, el nuevo mes cuenta a partir de hoy
+  return todayStr;
+}
 
 // GET /api/payments — admin only
 router.get('/', authenticateAdmin, async (req, res) => {
@@ -119,6 +136,7 @@ router.post('/record', async (req, res) => {
 
     const today = new Date().toISOString().split('T')[0]
     const folio = randomUUID().slice(0, 12).toUpperCase()
+    const nextUltimoPago = calculateNextUltimoPago(student.ultimoPago)
 
     try {
       const [payment] = await prisma.$transaction([
@@ -136,7 +154,7 @@ router.post('/record', async (req, res) => {
         // Update student's last payment date
         prisma.student.update({
           where: { id: studentId },
-          data: { ultimoPago: today },
+          data: { ultimoPago: nextUltimoPago },
         })
       ])
       res.status(201).json(payment)
@@ -168,6 +186,7 @@ router.post('/admin-record', authenticateAdmin, async (req, res) => {
 
     const today = new Date().toISOString().split('T')[0]
     const folio = randomUUID().slice(0, 12).toUpperCase()
+    const nextUltimoPago = calculateNextUltimoPago(student.ultimoPago)
 
     const [payment] = await prisma.$transaction([
       prisma.payment.create({
@@ -183,7 +202,7 @@ router.post('/admin-record', authenticateAdmin, async (req, res) => {
       }),
       prisma.student.update({
         where: { id: studentId },
-        data: { ultimoPago: today },
+        data: { ultimoPago: nextUltimoPago },
       })
     ])
 

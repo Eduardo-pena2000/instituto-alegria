@@ -8,3 +8,7 @@ server/.env
 # PII and scratch data files — never commit these
 server/parsed.json
 server/scratch_*.js
+server/check_levels.js
+server/scripts/inspect.js
+*.xls
+*.xlsx

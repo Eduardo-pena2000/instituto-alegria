@@ -28,7 +28,8 @@ function buildMessage(student, status) {
     `Monto: *$${amount.toLocaleString()} MXN*`,
     `Último pago: ${fmtDate(student.ultimoPago)}`,
     '',
-    'Puede realizar su pago en línea en nuestra página web.',
+    'Puede realizar su pago en línea en el siguiente enlace:',
+    `${process.env.FRONTEND_URL || 'https://instituto-alegria.com'}/pago`,
     '',
     'Instituto Educativo Alegría',
   ].join('\n')

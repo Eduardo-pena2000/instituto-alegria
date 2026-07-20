@@ -30,20 +30,26 @@ router.get('/', async (req, res) => {
 // GET /api/notifications/pending — students needing a reminder now
 router.get('/pending', async (req, res) => {
   try {
-    const students = await prisma.student.findMany()
-    const pending = []
+    const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000)
 
+    // Fetch all students and all recent notifications in just 2 queries (instead of N+1)
+    const [students, recentNotifications] = await Promise.all([
+      prisma.student.findMany(),
+      prisma.whatsAppNotification.findMany({
+        where: { createdAt: { gte: oneDayAgo } },
+        select: { studentId: true, type: true },
+      }),
+    ])
+
+    // Build a lookup set for fast checking: "studentId:type"
+    const notifiedSet = new Set(
+      recentNotifications.map(n => `${n.studentId}:${n.type}`)
+    )
+
+    const pending = []
     for (const student of students) {
       const status = getTuitionStatus(student.ultimoPago)
       if (status.type === 'vigente') continue
-
-      const recentNotification = await prisma.whatsAppNotification.findFirst({
-        where: {
-          studentId: student.id,
-          type: status.type,
-          createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
-        },
-      })
 
       pending.push({
         student: {
@@ -57,7 +63,7 @@ router.get('/pending', async (req, res) => {
         },
         type: status.type,
         label: status.label,
-        alreadyNotified: !!recentNotification,
+        alreadyNotified: notifiedSet.has(`${student.id}:${status.type}`),
       })
     }
 

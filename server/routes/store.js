@@ -1,11 +1,11 @@
 import { Router } from 'express'
-import Stripe from 'stripe'
 import { z } from 'zod'
 import { authenticateAdmin } from '../middleware/auth.js'
 import { STORE_PRODUCTS } from '../../src/utils/storeData.js'
+import stripe from '../lib/stripe.js'
+import prisma from '../lib/prisma.js'
 
 const router = Router()
-const stripe = process.env.STRIPE_SECRET_KEY ? new Stripe(process.env.STRIPE_SECRET_KEY) : null
 
 const CartItemSchema = z.object({
     id: z.string().min(1),
@@ -68,7 +68,8 @@ router.post('/create-payment-intent', async (req, res) => {
     const itemsSummary = verifiedItems.join(', ')
 
     // Idempotency key to safely handle double clicks (per-minute window + random suffix)
-    const idempotencyKey = `store-${studentId || 'anon'}-${totalCents}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+    // Idempotency window of 1 hour to prevent double charges on double-click
+    const idempotencyKey = `store-${studentId || 'anon'}-${totalCents}-${new Date().toISOString().slice(0, 13)}`
 
     try {
         const paymentIntent = await stripe.paymentIntents.create({
@@ -137,7 +138,7 @@ router.post('/record-order', async (req, res) => {
         }
 
         // Check if order was already recorded
-        const { default: prisma } = await import('../lib/prisma.js');
+
         const existing = await prisma.storeOrder.findUnique({
             where: { stripePaymentId }
         })
@@ -176,7 +177,7 @@ router.post('/record-order', async (req, res) => {
 // GET /api/store/orders - Admin only
 router.get('/orders', authenticateAdmin, async (req, res) => {
     try {
-        const { default: prisma } = await import('../lib/prisma.js');
+
         const orders = await prisma.storeOrder.findMany({
             orderBy: { createdAt: 'desc' }
         })
@@ -195,7 +196,7 @@ router.put('/orders/:id/status', authenticateAdmin, async (req, res) => {
             return res.status(400).json({ error: 'Estado inválido' })
         }
 
-        const { default: prisma } = await import('../lib/prisma.js');
+
         const order = await prisma.storeOrder.update({
             where: { id: req.params.id },
             data: { status }

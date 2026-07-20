@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import {
   Search, Plus, Edit2, Trash2, X, CreditCard, LogOut,
   Eye, CheckCircle, AlertCircle, Clock, Filter, ChevronUp,
@@ -319,7 +319,7 @@ function DetailModal({ student, onClose, onEdit, onPay }) {
             <div className="col-span-2">
               <Section title="Dirección" value={student.direccion} />
             </div>
-            <Section title="PIN de Acceso" value={student.pin} />
+            <Section title="PIN de Acceso" value="••••" />
             <Section title="Fecha de inscripción" value={fmtDate(student.fechaInscripcion)} />
             <Section title="Último pago" value={fmtDate(student.ultimoPago)} />
           </div>
@@ -504,11 +504,17 @@ export default function Admin() {
 
   if (!auth) return <LoginScreen onLogin={login} />
 
-  /* ── Stats ── */
+  /* ── Stats (computed once per students change) ── */
   const total = students.length
-  const vigentes = students.filter(s => getTuitionStatus(s.ultimoPago).label === 'VIGENTE').length
-  const porVencer = students.filter(s => getTuitionStatus(s.ultimoPago).label === 'POR VENCER').length
-  const vencidas = students.filter(s => getTuitionStatus(s.ultimoPago).label === 'VENCIDA').length
+  const { vigentes, porVencer, vencidas } = useMemo(() => {
+    return students.reduce((acc, s) => {
+      const label = getTuitionStatus(s.ultimoPago).label
+      if (label === 'VIGENTE') acc.vigentes++
+      else if (label === 'POR VENCER') acc.porVencer++
+      else acc.vencidas++
+      return acc
+    }, { vigentes: 0, porVencer: 0, vencidas: 0 })
+  }, [students])
 
   /* ── Filters + Sort ── */
   const filtered = students
