@@ -41,14 +41,14 @@ export default function Navbar() {
           </Link>
 
           {/* Desktop nav */}
-          <nav className="hidden lg:flex items-center gap-1">
+          <nav className="hidden md:flex items-center gap-0.5 lg:gap-1">
             {navLinks.map(({ to, label }) => (
               <NavLink
                 key={to}
                 to={to}
                 end={to === '/'}
                 className={({ isActive }) =>
-                  `px-4 py-2 rounded-lg text-sm font-medium transition-colors duration-150 ${isActive
+                  `px-2 lg:px-4 py-2 rounded-lg text-xs lg:text-sm font-medium transition-colors duration-150 ${isActive
                     ? 'bg-white/20 text-white font-semibold'
                     : 'text-blue-100 hover:text-white hover:bg-white/10'
                   }`
@@ -63,7 +63,7 @@ export default function Navbar() {
           <div className="flex items-center gap-3">
             <Link
               to="/admin"
-              className="hidden lg:flex items-center p-2 text-blue-300/30 hover:text-white/70 transition-colors rounded-lg"
+              className="hidden md:flex items-center p-2 text-blue-300/30 hover:text-white/70 transition-colors rounded-lg"
               title="Admin"
             >
               <Lock className="w-4 h-4" />
@@ -79,7 +79,7 @@ export default function Navbar() {
 
             <button
               onClick={() => setOpen(!open)}
-              className="lg:hidden p-2 rounded-lg text-white hover:bg-white/10 transition-colors"
+              className="md:hidden p-2 rounded-lg text-white hover:bg-white/10 transition-colors"
               aria-label="Menú"
             >
               {open ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
@@ -90,7 +90,7 @@ export default function Navbar() {
 
       {/* Mobile menu */}
       {open && (
-        <div className="lg:hidden bg-[#162248] border-t border-white/10 shadow-xl">
+        <div className="md:hidden bg-[#162248] border-t border-white/10 shadow-xl">
           <div className="max-w-7xl mx-auto px-4 py-4 space-y-1">
             {navLinks.map(({ to, label }) => (
               <NavLink

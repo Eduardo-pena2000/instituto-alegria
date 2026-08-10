@@ -91,7 +91,7 @@ const faqs = [
   },
   {
     q: '¿Cuánto cuesta la inscripción?',
-    a: 'El costo general de inscripción para cualquier nivel es de $2,500.00 MXN. Si pagas antes del 15 de febrero, obtienes un 20% de descuento pagando solo $2,000.00 MXN. Adicionalmente, existen cuotas anuales para material didáctico y asociación de padres.',
+    a: 'El costo general de inscripción para cualquier nivel es de $3,000.00 MXN. Si pagas antes del 15 de febrero, obtienes un 20% de descuento pagando solo $2,400.00 MXN. Adicionalmente, existen cuotas para material didáctico, libros, libretas y asociación de padres.',
   },
   {
     q: '¿Se puede visitar la escuela antes de inscribirse?',
@@ -202,7 +202,7 @@ export default function Admissions() {
             <h3 className="font-bold text-blue-900 text-lg mb-2">Aviso Importante</h3>
             <ul className="list-disc pl-5 text-blue-800 space-y-1 text-sm leading-relaxed">
               <li>El período de inscripciones se llevará a cabo del <strong>1 al 15 de Febrero</strong>.</li>
-              <li>Aprovecha un <strong>20% de descuento</strong> en inscripción ($2,000.00 en lugar de $2,500.00) pagando a más tardar el <strong>15 de Febrero</strong>.</li>
+              <li>Aprovecha un <strong>20% de descuento</strong> en inscripción ($2,400.00 en lugar de $3,000.00) pagando a más tardar el <strong>15 de Febrero</strong>.</li>
               <li>La fecha límite para reinscripciones es el <strong>28 de Febrero</strong>.</li>
               <li><em>Si para esa fecha no se han realizado los trámites correspondientes, el lugar podrá ser ocupado por un alumno de nuevo ingreso.</em></li>
             </ul>
@@ -210,35 +210,45 @@ export default function Admissions() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto">
             {/* Preescolar */}
-            <div className="card p-8 border-t-4 border-pink-500">
+            <div className="card p-8 border-t-4 border-pink-500 flex flex-col">
               <h3 className="text-2xl font-black text-gray-900 mb-6 text-center">Preescolar</h3>
-              <div className="space-y-4">
-                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Inscripción</span><span className="font-bold text-gray-900">$2,500.00</span></div>
+              <div className="space-y-4 flex-1">
+                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Inscripción</span><span className="font-bold text-gray-900">$3,000.00</span></div>
                 <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Colegiatura Mensual</span><span className="font-bold text-gray-900">$1,500.00</span></div>
                 <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Cuota Anual Padres</span><span className="font-bold text-gray-900">$1,000.00</span></div>
-                <div className="flex justify-between pb-2"><span className="text-gray-600">Mat. Didáctico Anual</span><span className="font-bold text-gray-900">$2,000.00</span></div>
+                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Mat. Didáctico Anual</span><span className="font-bold text-gray-900">$2,000.00</span></div>
+                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Libros</span><span className="font-bold text-gray-900">$4,950.00</span></div>
+                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Libretas</span><span className="font-bold text-gray-900">$850.00</span></div>
+                <div className="flex justify-between pb-2"><span className="text-gray-600">Uniformes (pieza desde)</span><span className="font-bold text-gray-900">$500.00</span></div>
               </div>
             </div>
 
             {/* Primaria */}
-            <div className="card p-8 border-t-4 border-blue-500">
+            <div className="card p-8 border-t-4 border-blue-500 flex flex-col">
               <h3 className="text-2xl font-black text-gray-900 mb-6 text-center">Primaria</h3>
-              <div className="space-y-4">
-                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Inscripción</span><span className="font-bold text-gray-900">$2,500.00</span></div>
+              <div className="space-y-4 flex-1">
+                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Inscripción</span><span className="font-bold text-gray-900">$3,000.00</span></div>
                 <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Colegiatura Mensual</span><span className="font-bold text-gray-900">$2,200.00</span></div>
                 <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Cuota Anual Padres</span><span className="font-bold text-gray-900">$1,000.00</span></div>
-                <div className="flex justify-between pb-2"><span className="text-gray-600">Mat. Didáctico Anual</span><span className="font-bold text-gray-900">$2,000.00</span></div>
+                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Mat. Didáctico Anual</span><span className="font-bold text-gray-900">$2,000.00</span></div>
+                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Libros</span><span className="font-bold text-gray-900">$5,950.00</span></div>
+                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Libretas</span><span className="font-bold text-gray-900">$850.00</span></div>
+                <div className="flex justify-between pb-2"><span className="text-gray-600">Uniformes (pieza desde)</span><span className="font-bold text-gray-900">$500.00</span></div>
               </div>
             </div>
 
             {/* Secundaria */}
-            <div className="card p-8 border-t-4 border-emerald-500">
+            <div className="card p-8 border-t-4 border-emerald-500 flex flex-col">
               <h3 className="text-2xl font-black text-gray-900 mb-6 text-center">Secundaria</h3>
-              <div className="space-y-4">
-                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Inscripción</span><span className="font-bold text-gray-900">$2,500.00</span></div>
+              <div className="space-y-4 flex-1">
+                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Inscripción</span><span className="font-bold text-gray-900">$3,000.00</span></div>
                 <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Colegiatura Mensual</span><span className="font-bold text-gray-900">$2,400.00</span></div>
                 <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Cuota Anual Padres</span><span className="font-bold text-gray-900">$1,000.00</span></div>
-                <div className="flex justify-between pb-2"><span className="text-gray-600">Mat. Didáctico Anual</span><span className="font-bold text-gray-900">$2,000.00</span></div>
+                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Mat. Didáctico Anual</span><span className="font-bold text-gray-900">$2,000.00</span></div>
+                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Libros 1° Sec</span><span className="font-bold text-gray-900">$6,900.00</span></div>
+                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Libros 2° y 3° Sec</span><span className="font-bold text-gray-900">$6,400.00</span></div>
+                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Libretas</span><span className="font-bold text-gray-900">$850.00</span></div>
+                <div className="flex justify-between pb-2"><span className="text-gray-600">Uniformes (pieza desde)</span><span className="font-bold text-gray-900">$500.00</span></div>
               </div>
             </div>
           </div>

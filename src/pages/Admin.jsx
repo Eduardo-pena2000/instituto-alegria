@@ -177,6 +177,17 @@ function Section({ title, value }) {
 }
 
 /* ─── Modal alumno (add/edit) ─────────────────────────────────────────── */
+/* ─── Field Component ─────────────────────────────────────────── */
+const Field = ({ label, name, type = 'text', placeholder, required, form, set }) => (
+  <div>
+    <label className="block text-xs font-medium text-gray-600 mb-1">{label}{required && ' *'}</label>
+    <input
+      type={type} value={form[name] || ''} onChange={e => set(name, e.target.value)}
+      placeholder={placeholder} required={required} className="input-field text-sm"
+    />
+  </div>
+)
+
 function StudentModal({ student, onSave, onClose }) {
   const [form, setForm] = useState(student ? { ...student } : { ...EMPTY_FORM })
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
@@ -185,16 +196,6 @@ function StudentModal({ student, onSave, onClose }) {
     e.preventDefault()
     onSave(form)
   }
-
-  const Field = ({ label, name, type = 'text', placeholder, required }) => (
-    <div>
-      <label className="block text-xs font-medium text-gray-600 mb-1">{label}{required && ' *'}</label>
-      <input
-        type={type} value={form[name] || ''} onChange={e => set(name, e.target.value)}
-        placeholder={placeholder} required={required} className="input-field text-sm"
-      />
-    </div>
-  )
 
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-start justify-center p-4 overflow-y-auto">
@@ -213,10 +214,10 @@ function StudentModal({ student, onSave, onClose }) {
           <div>
             <h3 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3">Datos del alumno</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field label="Matrícula" name="matricula" required placeholder="IEA-2025-0001" />
+              <Field form={form} set={set} label="Matrícula" name="matricula" required placeholder="IEA-2025-0001" />
               <div />
-              <Field label="Nombre" name="nombre" required placeholder="Nombre(s)" />
-              <Field label="Apellidos" name="apellido" required placeholder="Apellido paterno y materno" />
+              <Field form={form} set={set} label="Nombre" name="nombre" required placeholder="Nombre(s)" />
+              <Field form={form} set={set} label="Apellidos" name="apellido" required placeholder="Apellido paterno y materno" />
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">Nivel *</label>
                 <select value={form.nivel} onChange={e => set('nivel', e.target.value)} className="input-field text-sm" required>
@@ -226,7 +227,7 @@ function StudentModal({ student, onSave, onClose }) {
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <Field label="Grado" name="grado" placeholder="1°, 2°..." required />
+                <Field form={form} set={set} label="Grado" name="grado" placeholder="1°, 2°..." required />
                 <div>
                   <label className="block text-xs font-medium text-gray-600 mb-1">Grupo</label>
                   <select value={form.grupo} onChange={e => set('grupo', e.target.value)} className="input-field text-sm">
@@ -234,8 +235,8 @@ function StudentModal({ student, onSave, onClose }) {
                   </select>
                 </div>
               </div>
-              <Field label="Fecha de nacimiento" name="fechaNacimiento" type="date" />
-              <Field label="CURP" name="curp" placeholder="CURP del alumno" />
+              <Field form={form} set={set} label="Fecha de nacimiento" name="fechaNacimiento" type="date" />
+              <Field form={form} set={set} label="CURP" name="curp" placeholder="CURP del alumno" />
             </div>
           </div>
 
@@ -243,14 +244,14 @@ function StudentModal({ student, onSave, onClose }) {
           <div>
             <h3 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3">Datos del tutor</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field label="Nombre del padre" name="nombrePadre" placeholder="Nombre completo" />
-              <Field label="Nombre de la madre" name="nombreMadre" placeholder="Nombre completo" />
-              <Field label="Teléfono" name="telefono" placeholder="(55) 1234-5678" required />
-              <Field label="Correo electrónico" name="email" type="email" placeholder="correo@email.com" />
+              <Field form={form} set={set} label="Nombre del padre" name="nombrePadre" placeholder="Nombre completo" />
+              <Field form={form} set={set} label="Nombre de la madre" name="nombreMadre" placeholder="Nombre completo" />
+              <Field form={form} set={set} label="Teléfono" name="telefono" placeholder="(55) 1234-5678" required />
+              <Field form={form} set={set} label="Correo electrónico" name="email" type="email" placeholder="correo@email.com" />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
-              <Field label="Dirección" name="direccion" placeholder="Calle, número, colonia" />
-              <Field label="PIN de Acceso (Portal)" name="pin" placeholder="1234" required />
+              <Field form={form} set={set} label="Dirección" name="direccion" placeholder="Calle, número, colonia" />
+              <Field form={form} set={set} label="PIN de Acceso (Portal)" name="pin" placeholder="1234" required />
             </div>
           </div>
 
@@ -258,8 +259,8 @@ function StudentModal({ student, onSave, onClose }) {
           <div>
             <h3 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3">Datos escolares</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field label="Fecha de inscripción" name="fechaInscripcion" type="date" required />
-              <Field label="Último pago de colegiatura" name="ultimoPago" type="date" />
+              <Field form={form} set={set} label="Fecha de inscripción" name="fechaInscripcion" type="date" required />
+              <Field form={form} set={set} label="Último pago de colegiatura" name="ultimoPago" type="date" />
             </div>
           </div>
 
