@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { API_URL } from '../config'
 import {
   CheckCircle, FileText, Calendar, Users, Phone,
-  Mail, ArrowRight, ChevronDown, ChevronUp, Download
+  ArrowRight, ChevronDown, ChevronUp, Download, AlertCircle
 } from 'lucide-react'
 
 const steps = [
@@ -110,6 +110,7 @@ export default function Admissions() {
     parentName: '', childName: '', level: '', phone: '', email: '', message: ''
   })
   const [submitted, setSubmitted] = useState(false)
+  const [submitError, setSubmitError] = useState('')
 
   const handleChange = e => setFormData({ ...formData, [e.target.name]: e.target.value })
 
@@ -118,8 +119,9 @@ export default function Admissions() {
   const handleSubmit = async (e) => {
     e.preventDefault()
     setSending(true)
+    setSubmitError('')
     try {
-      await fetch(`${API_URL}/api/contact`, {
+      const res = await fetch(`${API_URL}/api/contact`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -130,12 +132,35 @@ export default function Admissions() {
           message: formData.message || `Solicitud de admisión para ${formData.childName}`,
         }),
       })
-    } catch {
-      // Still show success
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.error || 'No se pudo enviar la solicitud')
+      }
+      setSubmitted(true)
+    } catch (err) {
+      setSubmitError(err.message || 'No se pudo enviar la solicitud. Verifica tu conexión e intenta de nuevo.')
     } finally {
       setSending(false)
-      setSubmitted(true)
     }
+  }
+
+  const downloadDocsList = () => {
+    const nivelLabel = activeDoc.charAt(0).toUpperCase() + activeDoc.slice(1)
+    const lines = [
+      `INSTITUTO EDUCATIVO ALEGRÍA — DOCUMENTOS REQUERIDOS (${nivelLabel.toUpperCase()})`,
+      'Ciclo Escolar 2025-2026',
+      '',
+      ...docs[activeDoc].map((d, i) => `${i + 1}. ${d}`),
+      '',
+      'Entrega en Dirección Escolar. Tel: (123) 456-7890',
+    ].join('\n')
+    const blob = new Blob([lines], { type: 'text/plain;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `documentos_admision_${activeDoc}.txt`
+    a.click()
+    URL.revokeObjectURL(url)
   }
 
   return (
@@ -168,7 +193,7 @@ export default function Admissions() {
             <h2 className="section-title">Pasos para inscribirse</h2>
             <p className="section-subtitle">Un proceso sencillo y transparente para darte la bienvenida.</p>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6">
             {steps.map(({ num, title, desc, icon: Icon, color }, i) => (
               <div key={num} className="relative">
                 <div className="card p-6 h-full text-center">
@@ -198,7 +223,7 @@ export default function Admissions() {
             <p className="section-subtitle">Conoce los costos y fechas importantes para asegurar el lugar de tu hijo(a).</p>
           </div>
           
-          <div className="bg-blue-50 border-l-4 border-blue-600 p-6 rounded-r-2xl mb-12 max-w-4xl mx-auto">
+          <div className="bg-blue-50/70 border border-blue-200/80 border-l-4 border-l-[#1e3166] p-5 sm:p-6 rounded-2xl mb-12 max-w-4xl mx-auto">
             <h3 className="font-bold text-blue-900 text-lg mb-2">Aviso Importante</h3>
             <ul className="list-disc pl-5 text-blue-800 space-y-1 text-sm leading-relaxed">
               <li>El período de inscripciones se llevará a cabo del <strong>1 al 15 de Febrero</strong>.</li>
@@ -212,43 +237,43 @@ export default function Admissions() {
             {/* Preescolar */}
             <div className="card p-8 border-t-4 border-pink-500 flex flex-col">
               <h3 className="text-2xl font-black text-gray-900 mb-6 text-center">Preescolar</h3>
-              <div className="space-y-4 flex-1">
-                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Inscripción</span><span className="font-bold text-gray-900">$3,000.00</span></div>
-                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Colegiatura Mensual</span><span className="font-bold text-gray-900">$1,500.00</span></div>
-                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Cuota Anual Padres</span><span className="font-bold text-gray-900">$1,000.00</span></div>
-                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Mat. Didáctico Anual</span><span className="font-bold text-gray-900">$2,000.00</span></div>
-                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Libros</span><span className="font-bold text-gray-900">$4,950.00</span></div>
-                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Libretas</span><span className="font-bold text-gray-900">$850.00</span></div>
-                <div className="flex justify-between pb-2"><span className="text-gray-600">Uniformes (pieza desde)</span><span className="font-bold text-gray-900">$500.00</span></div>
+              <div className="space-y-4 flex-1 text-sm sm:text-base">
+                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Inscripción</span><span className="font-bold text-gray-900 shrink-0">$3,000.00</span></div>
+                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Colegiatura Mensual</span><span className="font-bold text-gray-900 shrink-0">$1,500.00</span></div>
+                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Cuota Anual Padres</span><span className="font-bold text-gray-900 shrink-0">$1,000.00</span></div>
+                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Mat. Didáctico Anual</span><span className="font-bold text-gray-900 shrink-0">$2,000.00</span></div>
+                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Libros</span><span className="font-bold text-gray-900 shrink-0">$4,950.00</span></div>
+                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Libretas</span><span className="font-bold text-gray-900 shrink-0">$850.00</span></div>
+                <div className="flex justify-between gap-3 pb-2"><span className="text-gray-600">Uniformes (pieza desde)</span><span className="font-bold text-gray-900 shrink-0">$500.00</span></div>
               </div>
             </div>
 
             {/* Primaria */}
             <div className="card p-8 border-t-4 border-blue-500 flex flex-col">
               <h3 className="text-2xl font-black text-gray-900 mb-6 text-center">Primaria</h3>
-              <div className="space-y-4 flex-1">
-                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Inscripción</span><span className="font-bold text-gray-900">$3,000.00</span></div>
-                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Colegiatura Mensual</span><span className="font-bold text-gray-900">$2,200.00</span></div>
-                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Cuota Anual Padres</span><span className="font-bold text-gray-900">$1,000.00</span></div>
-                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Mat. Didáctico Anual</span><span className="font-bold text-gray-900">$2,000.00</span></div>
-                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Libros</span><span className="font-bold text-gray-900">$5,950.00</span></div>
-                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Libretas</span><span className="font-bold text-gray-900">$850.00</span></div>
-                <div className="flex justify-between pb-2"><span className="text-gray-600">Uniformes (pieza desde)</span><span className="font-bold text-gray-900">$500.00</span></div>
+              <div className="space-y-4 flex-1 text-sm sm:text-base">
+                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Inscripción</span><span className="font-bold text-gray-900 shrink-0">$3,000.00</span></div>
+                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Colegiatura Mensual</span><span className="font-bold text-gray-900 shrink-0">$2,200.00</span></div>
+                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Cuota Anual Padres</span><span className="font-bold text-gray-900 shrink-0">$1,000.00</span></div>
+                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Mat. Didáctico Anual</span><span className="font-bold text-gray-900 shrink-0">$2,000.00</span></div>
+                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Libros</span><span className="font-bold text-gray-900 shrink-0">$5,950.00</span></div>
+                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Libretas</span><span className="font-bold text-gray-900 shrink-0">$850.00</span></div>
+                <div className="flex justify-between gap-3 pb-2"><span className="text-gray-600">Uniformes (pieza desde)</span><span className="font-bold text-gray-900 shrink-0">$500.00</span></div>
               </div>
             </div>
 
             {/* Secundaria */}
             <div className="card p-8 border-t-4 border-emerald-500 flex flex-col">
               <h3 className="text-2xl font-black text-gray-900 mb-6 text-center">Secundaria</h3>
-              <div className="space-y-4 flex-1">
-                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Inscripción</span><span className="font-bold text-gray-900">$3,000.00</span></div>
-                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Colegiatura Mensual</span><span className="font-bold text-gray-900">$2,400.00</span></div>
-                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Cuota Anual Padres</span><span className="font-bold text-gray-900">$1,000.00</span></div>
-                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Mat. Didáctico Anual</span><span className="font-bold text-gray-900">$2,000.00</span></div>
-                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Libros 1° Sec</span><span className="font-bold text-gray-900">$6,900.00</span></div>
-                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Libros 2° y 3° Sec</span><span className="font-bold text-gray-900">$6,400.00</span></div>
-                <div className="flex justify-between border-b border-gray-100 pb-2"><span className="text-gray-600">Libretas</span><span className="font-bold text-gray-900">$850.00</span></div>
-                <div className="flex justify-between pb-2"><span className="text-gray-600">Uniformes (pieza desde)</span><span className="font-bold text-gray-900">$500.00</span></div>
+              <div className="space-y-4 flex-1 text-sm sm:text-base">
+                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Inscripción</span><span className="font-bold text-gray-900 shrink-0">$3,000.00</span></div>
+                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Colegiatura Mensual</span><span className="font-bold text-gray-900 shrink-0">$2,400.00</span></div>
+                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Cuota Anual Padres</span><span className="font-bold text-gray-900 shrink-0">$1,000.00</span></div>
+                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Mat. Didáctico Anual</span><span className="font-bold text-gray-900 shrink-0">$2,000.00</span></div>
+                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Libros 1° Sec</span><span className="font-bold text-gray-900 shrink-0">$6,900.00</span></div>
+                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Libros 2° y 3° Sec</span><span className="font-bold text-gray-900 shrink-0">$6,400.00</span></div>
+                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Libretas</span><span className="font-bold text-gray-900 shrink-0">$850.00</span></div>
+                <div className="flex justify-between gap-3 pb-2"><span className="text-gray-600">Uniformes (pieza desde)</span><span className="font-bold text-gray-900 shrink-0">$500.00</span></div>
               </div>
             </div>
           </div>
@@ -262,7 +287,7 @@ export default function Admissions() {
           </div>
 
           {/* Level tabs */}
-          <div className="flex gap-2 mb-6 justify-center">
+          <div className="flex flex-wrap gap-2 mb-6 justify-center">
             {['preescolar', 'primaria', 'secundaria'].map(l => (
               <button
                 key={l}
@@ -271,7 +296,7 @@ export default function Admissions() {
                   activeDoc === l ? 'bg-primary-700 text-white' : 'bg-white text-gray-600 border hover:border-primary-300'
                 }`}
               >
-                {l.charAt(0).toUpperCase() + l.slice(1)}
+                {l}
               </button>
             ))}
           </div>
@@ -285,9 +310,13 @@ export default function Admissions() {
                 </li>
               ))}
             </ul>
-            <button className="mt-6 flex items-center gap-2 text-primary-700 font-semibold text-sm hover:text-primary-800 transition-colors">
+            <button
+              type="button"
+              onClick={downloadDocsList}
+              className="mt-6 flex items-center gap-2 text-primary-700 font-semibold text-sm hover:text-primary-800 transition-colors"
+            >
               <Download className="w-4 h-4" />
-              Descargar lista completa (PDF)
+              Descargar lista de documentos
             </button>
           </div>
         </div>
@@ -388,9 +417,21 @@ export default function Admissions() {
                   className="input-field resize-none" placeholder="¿Tienes alguna pregunta o comentario adicional?"
                 />
               </div>
-              <button type="submit" className="btn-primary w-full flex items-center justify-center gap-2">
-                Enviar solicitud <ArrowRight className="w-4 h-4" />
+              {submitError && (
+                <div className="flex items-start gap-2 p-4 bg-red-50 border border-red-100 rounded-xl text-sm text-red-600">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <p>{submitError}</p>
+                </div>
+              )}
+              <button type="submit" disabled={sending} className="btn-primary w-full flex items-center justify-center gap-2 disabled:opacity-50">
+                {sending ? 'Enviando...' : 'Enviar solicitud'} {!sending && <ArrowRight className="w-4 h-4" />}
               </button>
+              <p className="text-xs text-center text-gray-400">
+                Al enviar este formulario aceptas nuestro{' '}
+                <Link to="/privacidad" className="text-primary-700 underline hover:text-primary-800">
+                  Aviso de Privacidad
+                </Link>.
+              </p>
             </form>
           )}
         </div>

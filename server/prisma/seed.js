@@ -1,3 +1,4 @@
+import '../lib/env.js'
 import prisma from '../lib/prisma.js'
 import bcrypt from 'bcryptjs'
 import { daysAgo } from '../shared/helpers.js'

@@ -1,17 +1,17 @@
-import { useState, useEffect, useRef, useMemo } from 'react'
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
+import { Link } from 'react-router-dom'
 import {
   Search, Plus, Edit2, Trash2, X, CreditCard, LogOut,
   Eye, CheckCircle, AlertCircle, Clock, Filter, ChevronUp,
-  ChevronDown, User, Phone, Mail, MapPin, BookOpen, Lock,
+  ChevronDown, User, BookOpen, Lock,
   ShieldCheck, Users, AlertTriangle, Bell, Download,
   MessageCircle, BarChart3, Calendar, Moon, Sun, Send, ArrowLeft
 } from 'lucide-react'
-import { getToken, setToken, clearToken, apiFetch } from '../utils/auth'
-import { API_URL } from '../config'
-import { getTuitionStatus, fmtDate } from '../utils/helpers'
+import { apiFetch } from '../utils/auth'
+import { getTuitionStatus, fmtDate, getNextDueDate } from '../utils/helpers'
 import { getCurrentTuition, NIVEL_LABELS, NIVEL_COLORS } from '../utils/constants'
 
-/* ─── Local Constants ─────────────────────────────────── */
+/* ─── Local Constants & Helpers ───────────────────────── */
 
 const EMPTY_FORM = {
   matricula: '', nombre: '', apellido: '', nivel: 'primaria', grado: '', grupo: 'A',
@@ -21,25 +21,85 @@ const EMPTY_FORM = {
   ultimoPago: new Date().toISOString().split('T')[0],
 }
 
+const EDITABLE_STUDENT_FIELDS = [
+  'matricula', 'nombre', 'apellido', 'nivel', 'grado', 'grupo',
+  'fechaNacimiento', 'curp', 'nombrePadre', 'nombreMadre',
+  'telefono', 'email', 'direccion', 'fechaInscripcion', 'ultimoPago',
+]
+
+const AUDIT_ACTION_META = {
+  ADMIN_LOGIN: { label: 'Inicio de sesión', color: 'bg-blue-100 text-blue-700' },
+  CHANGE_PASSWORD: { label: 'Cambio de contraseña', color: 'bg-indigo-100 text-indigo-700' },
+  CREATE_STUDENT: { label: 'Alta de alumno', color: 'bg-green-100 text-green-700' },
+  UPDATE_STUDENT: { label: 'Edición de alumno', color: 'bg-amber-100 text-amber-700' },
+  DELETE_STUDENT: { label: 'Eliminación de alumno', color: 'bg-red-100 text-red-700' },
+  EXPORT_CSV: { label: 'Exportación CSV', color: 'bg-purple-100 text-purple-700' },
+  RECORD_MANUAL_PAYMENT: { label: 'Pago manual', color: 'bg-emerald-100 text-emerald-700' },
+  UPDATE_STORE_ORDER: { label: 'Pedido tienda', color: 'bg-cyan-100 text-cyan-700' },
+  SEND_REMINDERS: { label: 'Recordatorios masivos', color: 'bg-teal-100 text-teal-700' },
+  SEND_REMINDER: { label: 'Recordatorio individual', color: 'bg-teal-100 text-teal-700' },
+}
+
+function csvCell(val) {
+  let s = val == null ? '' : String(val)
+  if (/^[=+\-@\t\r]/.test(s)) {
+    s = `'${s}`
+  }
+  return `"${s.replace(/"/g, '""')}"`
+}
+
 function exportCSV(students) {
   const headers = 'Matrícula,Nombre,Apellido,Nivel,Grado,Grupo,CURP,Padre,Madre,Teléfono,Email,Último Pago,Estado\n'
   const rows = students.map(s => {
     const st = getTuitionStatus(s.ultimoPago)
-    return `"${s.matricula}","${s.nombre}","${s.apellido}","${s.nivel}","${s.grado}","${s.grupo}","${s.curp}","${s.nombrePadre}","${s.nombreMadre}","${s.telefono}","${s.email}","${s.ultimoPago}","${st.label}"`
+    return [
+      s.matricula, s.nombre, s.apellido, s.nivel, s.grado, s.grupo,
+      s.curp, s.nombrePadre, s.nombreMadre, s.telefono, s.email,
+      s.ultimoPago, st.label,
+    ].map(csvCell).join(',')
   }).join('\n')
-  const blob = new Blob([headers + rows], { type: 'text/csv;charset=utf-8;' })
+  const blob = new Blob(['\uFEFF' + headers + rows], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
-  a.href = url; a.download = `alumnos_iea_${new Date().toISOString().split('T')[0]}.csv`
-  a.click(); URL.revokeObjectURL(url)
+  a.href = url
+  a.download = `alumnos_iea_${new Date().toISOString().split('T')[0]}.csv`
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+function normalizeMexicanPhone(raw) {
+  if (!raw) return ''
+  let digits = String(raw).replace(/\D/g, '')
+  if (digits.length === 13 && digits.startsWith('521')) digits = digits.slice(3)
+  else if (digits.length === 12 && digits.startsWith('52')) digits = digits.slice(2)
+  return digits
 }
 
 function sendWhatsApp(student) {
+  const phone = normalizeMexicanPhone(student.telefono)
+  if (phone.length < 10) return
   const st = getTuitionStatus(student.ultimoPago)
   const amount = getCurrentTuition(student.nivel).amount
-  const phone = student.telefono.replace(/\D/g, '')
-  const msg = `Estimado(a) padre/madre de familia,%0A%0ALe informamos que la colegiatura de *${student.nombre} ${student.apellido}* (${student.nivel} ${student.grado}) se encuentra *${st.label}*.%0A%0AMonto: *$${amount.toLocaleString()} MXN*%0AÚltimo pago: ${fmtDate(student.ultimoPago)}%0A%0APuede realizar su pago en línea en nuestra página web.%0A%0AInstituto Educativo Alegría 📚`
-  window.open(`https://wa.me/52${phone}?text=${msg}`, '_blank', 'noopener,noreferrer')
+  const msg = [
+    'Estimado(a) padre/madre de familia,',
+    '',
+    `Le informamos que la colegiatura de *${student.nombre} ${student.apellido}* (${student.nivel} ${student.grado}) se encuentra *${st.label}*.`,
+    '',
+    `Monto: *$${amount.toLocaleString()} MXN*`,
+    `Último pago: ${fmtDate(student.ultimoPago)}`,
+    '',
+    'Puede realizar su pago en línea en nuestra página web.',
+    '',
+    'Instituto Educativo Alegría 📚',
+  ].join('\n')
+  window.open(`https://wa.me/52${phone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer')
+}
+
+function SortIcon({ field, sortField, sortAsc }) {
+  if (sortField !== field) return <ChevronUp className="w-3 h-3 text-gray-300" />
+  return sortAsc
+    ? <ChevronUp className="w-3 h-3 text-[#1e3166]" />
+    : <ChevronDown className="w-3 h-3 text-[#1e3166]" />
 }
 
 /* ─── Login ─────────────────────────────────────────── */
@@ -48,24 +108,21 @@ function LoginScreen({ onLogin }) {
   const [pass, setPass] = useState('')
   const [err, setErr] = useState('')
   const [shake, setShake] = useState(false)
-
   const [loading, setLoading] = useState(false)
 
   const handle = async (e) => {
     e.preventDefault()
+    if (loading) return
     setLoading(true)
     setErr('')
     try {
-      const res = await fetch(`${API_URL}/api/auth/admin/login`, {
+      const res = await apiFetch('/api/auth/admin/login', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username: user, password: pass }),
       })
       if (!res.ok) {
         throw new Error('Credenciales incorrectas')
       }
-      const { token, expiresIn } = await res.json()
-      setToken(token, expiresIn)
       onLogin()
     } catch {
       setErr('Usuario o contraseña incorrectos.')
@@ -79,7 +136,6 @@ function LoginScreen({ onLogin }) {
   return (
     <div className="min-h-screen flex items-center justify-center overflow-hidden relative"
       style={{ background: 'linear-gradient(135deg, #080e1c 0%, #1e3166 45%, #0d3a1a 100%)' }}>
-      {/* Animated floating circles */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         {[
           { w: 300, t: '-top-20', l: '-left-20', c: '#166534', o: 0.08, dur: '18s' },
@@ -94,22 +150,12 @@ function LoginScreen({ onLogin }) {
             }} />
         ))}
       </div>
-      <style>{`
-        @keyframes float0 { from{transform:translate(0,0) scale(1)} to{transform:translate(40px,30px) scale(1.1)} }
-        @keyframes float1 { from{transform:translate(0,0) scale(1)} to{transform:translate(-30px,50px) scale(0.9)} }
-        @keyframes float2 { from{transform:translate(0,0) scale(1)} to{transform:translate(50px,-20px) scale(1.15)} }
-        @keyframes float3 { from{transform:translate(0,0) scale(1)} to{transform:translate(-20px,40px) scale(0.95)} }
-        @keyframes shakeX { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-8px)} 40%{transform:translateX(8px)} 60%{transform:translateX(-5px)} 80%{transform:translateX(5px)} }
-      `}</style>
-      {/* Dot pattern */}
       <div className="absolute inset-0 opacity-[0.03]"
         style={{ backgroundImage: 'radial-gradient(circle, #ffffff 1px, transparent 1px)', backgroundSize: '24px 24px' }} />
-      {/* Card */}
-      <div className={`relative w-full max-w-[400px] mx-4 ${shake ? '' : ''}`}
-        style={shake ? { animation: 'shakeX 0.6s ease' } : {}}>
+      <div className="relative w-full max-w-[400px] mx-4"
+        style={shake ? { animation: 'shakeX 0.6s ease' } : undefined}>
         <div className="rounded-3xl shadow-[0_25px_60px_rgba(0,0,0,0.5)] p-8 sm:p-10 border border-white/10"
           style={{ background: 'rgba(255,255,255,0.97)', backdropFilter: 'blur(20px)' }}>
-          {/* Logo + branding */}
           <div className="text-center mb-8">
             <div className="w-20 h-20 mx-auto mb-4 rounded-2xl overflow-hidden shadow-lg ring-4 ring-[#1e3166]/10">
               <img src="/logo.jpg" alt="IEA" className="w-full h-full object-cover" />
@@ -126,7 +172,7 @@ function LoginScreen({ onLogin }) {
                 <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-300 group-focus-within:text-[#1e3166] transition-colors" />
                 <input type="text" value={user} onChange={e => { setUser(e.target.value); setErr('') }}
                   className="w-full pl-11 pr-4 py-3 rounded-xl bg-gray-50 border-2 border-gray-100 focus:border-[#1e3166] focus:bg-white text-sm font-medium text-gray-800 outline-none transition-all placeholder:text-gray-300"
-                  placeholder="Usuario" autoComplete="off" />
+                  placeholder="Usuario" autoComplete="off" required />
               </div>
             </div>
             <div>
@@ -135,7 +181,7 @@ function LoginScreen({ onLogin }) {
                 <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-300 group-focus-within:text-[#1e3166] transition-colors" />
                 <input type="password" value={pass} onChange={e => { setPass(e.target.value); setErr('') }}
                   className="w-full pl-11 pr-4 py-3 rounded-xl bg-gray-50 border-2 border-gray-100 focus:border-[#1e3166] focus:bg-white text-sm font-medium text-gray-800 outline-none transition-all placeholder:text-gray-300"
-                  placeholder="Contraseña" autoComplete="new-password" />
+                  placeholder="Contraseña" autoComplete="new-password" required />
               </div>
             </div>
             {err && (
@@ -143,18 +189,18 @@ function LoginScreen({ onLogin }) {
                 <AlertCircle className="w-4 h-4 shrink-0" /> {err}
               </div>
             )}
-            <button type="submit"
-              className="w-full py-3.5 rounded-xl text-white font-bold text-sm shadow-lg hover:shadow-xl transform hover:scale-[1.02] active:scale-[0.98] transition-all duration-200"
+            <button type="submit" disabled={loading}
+              className="w-full py-3.5 rounded-xl text-white font-bold text-sm shadow-lg hover:shadow-xl transform hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 disabled:opacity-50"
               style={{ background: 'linear-gradient(135deg, #1e3166 0%, #166534 100%)' }}>
-              Ingresar
+              {loading ? 'Ingresando...' : 'Ingresar'}
             </button>
           </form>
 
           <div className="mt-6 flex flex-col items-center gap-4">
-            <a href="/" className="text-sm font-semibold text-[#1e3166] hover:text-[#166534] transition-colors flex items-center gap-1.5 bg-white px-4 py-2 rounded-lg shadow-sm border border-gray-100/50 hover:shadow-md">
+            <Link to="/" className="text-sm font-semibold text-[#1e3166] hover:text-[#166534] transition-colors flex items-center gap-1.5 bg-white px-4 py-2 rounded-lg shadow-sm border border-gray-100/50 hover:shadow-md">
               <ArrowLeft className="w-4 h-4" />
               Volver al sitio web principal
-            </a>
+            </Link>
             <div className="flex items-center justify-center gap-2">
               <ShieldCheck className="w-3.5 h-3.5 text-gray-300" />
               <p className="text-xs text-gray-300 font-medium">Acceso exclusivo personal autorizado</p>
@@ -169,32 +215,49 @@ function LoginScreen({ onLogin }) {
 /* ─── Sección helper ─────────────────────────────────────────── */
 function Section({ title, value }) {
   return (
-    <div>
+    <div className="min-w-0">
       <p className="text-xs text-gray-400 font-medium uppercase tracking-wide">{title}</p>
-      <p className="text-sm text-gray-800 font-medium mt-0.5">{value || '—'}</p>
+      <p className="text-sm text-gray-800 font-medium mt-0.5 break-words">{value || '—'}</p>
     </div>
   )
 }
 
-/* ─── Modal alumno (add/edit) ─────────────────────────────────────────── */
 /* ─── Field Component ─────────────────────────────────────────── */
-const Field = ({ label, name, type = 'text', placeholder, required, form, set }) => (
+const Field = ({ label, name, type = 'text', placeholder, required, maxLength, uppercase, form, set }) => (
   <div>
     <label className="block text-xs font-medium text-gray-600 mb-1">{label}{required && ' *'}</label>
     <input
-      type={type} value={form[name] || ''} onChange={e => set(name, e.target.value)}
-      placeholder={placeholder} required={required} className="input-field text-sm"
+      type={type}
+      value={form[name] || ''}
+      onChange={e => set(name, uppercase ? e.target.value.toUpperCase() : e.target.value)}
+      placeholder={placeholder}
+      required={required}
+      maxLength={maxLength}
+      className="input-field text-sm"
     />
   </div>
 )
 
 function StudentModal({ student, onSave, onClose }) {
-  const [form, setForm] = useState(student ? { ...student } : { ...EMPTY_FORM })
+  const isEditing = Boolean(student)
+  const [form, setForm] = useState(
+    student ? { ...student, pin: '' } : { ...EMPTY_FORM }
+  )
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
 
   const handleSubmit = e => {
     e.preventDefault()
-    onSave(form)
+    const payload = {}
+    for (const key of EDITABLE_STUDENT_FIELDS) {
+      if (form[key] !== undefined) payload[key] = form[key]
+    }
+    if (form.pin) {
+      payload.pin = form.pin
+    }
+    if (isEditing) {
+      payload.id = student.id
+    }
+    onSave(payload)
   }
 
   return (
@@ -202,7 +265,7 @@ function StudentModal({ student, onSave, onClose }) {
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl my-8">
         <div className="flex items-center justify-between p-6 border-b border-gray-100">
           <h2 className="text-lg font-bold text-gray-900">
-            {student ? 'Editar alumno' : 'Nuevo alumno'}
+            {isEditing ? 'Editar alumno' : 'Nuevo alumno'}
           </h2>
           <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
             <X className="w-5 h-5 text-gray-500" />
@@ -210,12 +273,12 @@ function StudentModal({ student, onSave, onClose }) {
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
-          {/* Datos personales */}
           <div>
             <h3 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3">Datos del alumno</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field form={form} set={set} label="Matrícula" name="matricula" required placeholder="IEA-2025-0001" />
-              <div />
+              <div className="sm:col-span-2">
+                <Field form={form} set={set} label="Matrícula" name="matricula" required placeholder="IEA-2025-0001" />
+              </div>
               <Field form={form} set={set} label="Nombre" name="nombre" required placeholder="Nombre(s)" />
               <Field form={form} set={set} label="Apellidos" name="apellido" required placeholder="Apellido paterno y materno" />
               <div>
@@ -224,6 +287,7 @@ function StudentModal({ student, onSave, onClose }) {
                   <option value="preescolar">Preescolar</option>
                   <option value="primaria">Primaria</option>
                   <option value="secundaria">Secundaria</option>
+                  {isEditing && <option value="egresado">Egresado</option>}
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -235,27 +299,33 @@ function StudentModal({ student, onSave, onClose }) {
                   </select>
                 </div>
               </div>
-              <Field form={form} set={set} label="Fecha de nacimiento" name="fechaNacimiento" type="date" />
-              <Field form={form} set={set} label="CURP" name="curp" placeholder="CURP del alumno" />
+              <Field form={form} set={set} label="Fecha de nacimiento" name="fechaNacimiento" type="date" required />
+              <Field form={form} set={set} label="CURP" name="curp" placeholder="CURP (18 caracteres)" required maxLength={18} uppercase />
             </div>
           </div>
 
-          {/* Datos del tutor */}
           <div>
             <h3 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3">Datos del tutor</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Field form={form} set={set} label="Nombre del padre" name="nombrePadre" placeholder="Nombre completo" />
               <Field form={form} set={set} label="Nombre de la madre" name="nombreMadre" placeholder="Nombre completo" />
               <Field form={form} set={set} label="Teléfono" name="telefono" placeholder="(55) 1234-5678" required />
-              <Field form={form} set={set} label="Correo electrónico" name="email" type="email" placeholder="correo@email.com" />
+              <Field form={form} set={set} label="Correo electrónico" name="email" type="email" placeholder="correo@email.com" required />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
-              <Field form={form} set={set} label="Dirección" name="direccion" placeholder="Calle, número, colonia" />
-              <Field form={form} set={set} label="PIN de Acceso (Portal)" name="pin" placeholder="1234" required />
+              <Field form={form} set={set} label="Dirección" name="direccion" placeholder="Calle, número, colonia" required />
+              <Field
+                form={form}
+                set={set}
+                label="PIN de Acceso (Portal)"
+                name="pin"
+                placeholder={isEditing ? 'Dejar vacío para no cambiar' : '1234'}
+                required={!isEditing}
+                maxLength={4}
+              />
             </div>
           </div>
 
-          {/* Datos escolares */}
           <div>
             <h3 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3">Datos escolares</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -266,7 +336,7 @@ function StudentModal({ student, onSave, onClose }) {
 
           <div className="flex gap-3 pt-2">
             <button type="submit" className="btn-primary flex-1">
-              {student ? 'Guardar cambios' : 'Agregar alumno'}
+              {isEditing ? 'Guardar cambios' : 'Agregar alumno'}
             </button>
             <button type="button" onClick={onClose} className="btn-outline px-6">Cancelar</button>
           </div>
@@ -285,8 +355,8 @@ function DetailModal({ student, onClose, onEdit, onPay }) {
         <div className="flex items-center justify-between p-6 border-b border-gray-100">
           <div>
             <h2 className="text-lg font-bold text-gray-900">{student.nombre} {student.apellido}</h2>
-            <span className={`inline-block text-xs px-2 py-0.5 rounded-full font-semibold ${NIVEL_COLORS[student.nivel]}`}>
-              {NIVEL_LABELS[student.nivel]} · {student.grado} "{student.grupo}"
+            <span className={`inline-block text-xs px-2 py-0.5 rounded-full font-semibold ${NIVEL_COLORS[student.nivel] || 'bg-gray-100 text-gray-700'}`}>
+              {NIVEL_LABELS[student.nivel] || student.nivel} · {student.grado} "{student.grupo}"
             </span>
           </div>
           <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
@@ -295,8 +365,7 @@ function DetailModal({ student, onClose, onEdit, onPay }) {
         </div>
 
         <div className="p-6 space-y-6">
-          {/* Estado colegiatura */}
-          <div className={`rounded-xl p-4 flex items-center gap-3 ${status.color} bg-opacity-20`}>
+          <div className={`rounded-xl p-4 flex flex-wrap sm:flex-nowrap items-center gap-3 ${status.color}`}>
             <span className={`w-3 h-3 rounded-full ${status.dot} shrink-0`} />
             <div>
               <p className="font-bold text-sm">Colegiatura: {status.label}</p>
@@ -309,7 +378,7 @@ function DetailModal({ student, onClose, onEdit, onPay }) {
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Section title="Matrícula" value={student.matricula} />
             <Section title="CURP" value={student.curp} />
             <Section title="Fecha de nacimiento" value={fmtDate(student.fechaNacimiento)} />
@@ -317,7 +386,7 @@ function DetailModal({ student, onClose, onEdit, onPay }) {
             <Section title="Nombre de la madre" value={student.nombreMadre} />
             <Section title="Teléfono" value={student.telefono} />
             <Section title="Correo electrónico" value={student.email} />
-            <div className="col-span-2">
+            <div className="sm:col-span-2">
               <Section title="Dirección" value={student.direccion} />
             </div>
             <Section title="PIN de Acceso" value="••••" />
@@ -326,7 +395,7 @@ function DetailModal({ student, onClose, onEdit, onPay }) {
           </div>
         </div>
 
-        <div className="flex gap-3 p-6 pt-0">
+        <div className="flex flex-wrap gap-3 p-6 pt-0">
           <button onClick={onEdit} className="btn-outline flex items-center gap-2 text-sm">
             <Edit2 className="w-4 h-4" /> Editar
           </button>
@@ -368,15 +437,13 @@ function DeleteModal({ student, onConfirm, onClose }) {
 /* ─── Toast ─────────────────────────────────────────── */
 function Toast({ message, type = 'success' }) {
   return (
-    <div className={`fixed bottom-6 right-6 z-[100] flex items-center gap-3 px-6 py-4 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.3)] font-semibold text-sm text-white ${type === 'success' ? '' : ''
-      }`}
+    <div className="fixed bottom-4 sm:bottom-6 left-4 right-4 sm:left-auto sm:right-6 z-[100] flex items-center gap-3 px-5 sm:px-6 py-3.5 sm:py-4 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.3)] font-semibold text-sm text-white max-w-md"
       style={{
         background: type === 'success'
           ? 'linear-gradient(135deg, #166534 0%, #22a84a 100%)'
           : 'linear-gradient(135deg, #dc2626 0%, #ef4444 100%)',
-        animation: 'slideInRight 0.4s ease-out'
+        animation: 'slideInRight 0.4s ease-out',
       }}>
-      <style>{`@keyframes slideInRight{from{transform:translateX(120%);opacity:0}to{transform:translateX(0);opacity:1}}`}</style>
       <div className="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center shrink-0">
         <CheckCircle className="w-4 h-4" />
       </div>
@@ -404,7 +471,7 @@ function ChangePasswordModal({ onClose, showToast }) {
         showToast('Contraseña actualizada correctamente')
         onClose()
       } else {
-        const data = await res.json()
+        const data = await res.json().catch(() => ({}))
         showToast(data.error || 'Error al cambiar contraseña', 'error')
       }
     } catch {
@@ -433,7 +500,7 @@ function ChangePasswordModal({ onClose, showToast }) {
               className="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 focus:border-[#1e3166] text-sm outline-none" />
           </div>
           <button type="submit" disabled={loading}
-            className="w-full py-2.5 rounded-xl text-white font-bold text-sm bg-[#1e3166] hover:bg-[#162550] transition-colors">
+            className="w-full py-2.5 rounded-xl text-white font-bold text-sm bg-[#1e3166] hover:bg-[#162550] transition-colors disabled:opacity-50">
             {loading ? 'Guardando...' : 'Actualizar'}
           </button>
         </form>
@@ -444,7 +511,8 @@ function ChangePasswordModal({ onClose, showToast }) {
 
 /* ─── Panel principal ─────────────────────────────────────────── */
 export default function Admin() {
-  const [auth, setAuth] = useState(() => !!getToken())
+  const [auth, setAuth] = useState(false)
+  const [checkingAuth, setCheckingAuth] = useState(true)
   const [students, setStudents] = useState([])
   const [loadingData, setLoadingData] = useState(true)
 
@@ -460,26 +528,55 @@ export default function Admin() {
   const [modalDelete, setModalDelete] = useState(null)
   const [modalPassword, setModalPassword] = useState(false)
   const [toast, setToast] = useState(null)
-  const [dark, setDark] = useState(false)
-  const [tab, setTab] = useState('alumnos') // alumnos | reportes | calendario | notificaciones
+  const [dark, setDark] = useState(() => localStorage.getItem('iea_admin_dark') === '1')
+  const [tab, setTab] = useState('alumnos')
   const [showNotif, setShowNotif] = useState(false)
   const [paymentHistory, setPaymentHistory] = useState([])
   const [notifications, setNotifications] = useState([])
+  const [auditLogs, setAuditLogs] = useState([])
   const [sendingReminders, setSendingReminders] = useState(false)
+  const toastTimerRef = useRef(null)
+
+  useEffect(() => {
+    localStorage.setItem('iea_admin_dark', dark ? '1' : '0')
+  }, [dark])
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
+    }
+  }, [])
+
+  /* Check active HttpOnly cookie session */
+  useEffect(() => {
+    let active = true
+    apiFetch('/api/auth/admin/me')
+      .then(res => {
+        if (active && res.ok) setAuth(true)
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setCheckingAuth(false)
+      })
+    return () => { active = false }
+  }, [])
 
   /* Load data from API */
   useEffect(() => {
     if (!auth) return
+    setLoadingData(true)
     const load = async () => {
       try {
-        const [studRes, payRes, notifRes] = await Promise.all([
+        const [studRes, payRes, notifRes, auditRes] = await Promise.all([
           apiFetch('/api/students'),
           apiFetch('/api/payments'),
           apiFetch('/api/notifications'),
+          apiFetch('/api/audit'),
         ])
         if (studRes.ok) setStudents(await studRes.json())
         if (payRes.ok) setPaymentHistory(await payRes.json())
         if (notifRes.ok) setNotifications(await notifRes.json())
+        if (auditRes.ok) setAuditLogs(await auditRes.json())
       } catch (err) {
         console.error('Error loading data:', err)
       } finally {
@@ -489,24 +586,23 @@ export default function Admin() {
     load()
   }, [auth])
 
-  const showToast = (msg, type = 'success') => {
+  useEffect(() => {
+    if (!auth || tab !== 'auditoria') return
+    apiFetch('/api/audit')
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => { if (data) setAuditLogs(data) })
+      .catch(() => {})
+  }, [auth, tab])
+
+  const showToast = useCallback((msg, type = 'success') => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
     setToast({ msg, type })
-    setTimeout(() => setToast(null), 3000)
-  }
+    toastTimerRef.current = setTimeout(() => setToast(null), 3000)
+  }, [])
 
-  /* ── Auth ── */
-  const login = () => {
-    setAuth(true)
-  }
-  const logout = () => {
-    clearToken()
-    setAuth(false)
-  }
-
-  if (!auth) return <LoginScreen onLogin={login} />
-
-  /* ── Stats (computed once per students change) ── */
+  /* ── Memoized derived data (all hooks BEFORE any early return) ── */
   const total = students.length
+
   const { vigentes, porVencer, vencidas } = useMemo(() => {
     return students.reduce((acc, s) => {
       const label = getTuitionStatus(s.ultimoPago).label
@@ -517,43 +613,91 @@ export default function Admin() {
     }, { vigentes: 0, porVencer: 0, vencidas: 0 })
   }, [students])
 
-  /* ── Filters + Sort ── */
-  const filtered = students
-    .filter(s => {
-      const q = search.toLowerCase()
-      const matchQ = !q ||
-        s.nombre.toLowerCase().includes(q) ||
-        s.apellido.toLowerCase().includes(q) ||
-        (s.matricula || '').toLowerCase().includes(q) ||
-        s.telefono.includes(q) ||
-        (s.email || '').toLowerCase().includes(q)
-      const matchN = filterNivel === 'all' || s.nivel === filterNivel
-      const matchS = filterStatus === 'all' || getTuitionStatus(s.ultimoPago).label === filterStatus
-      return matchQ && matchN && matchS
-    })
-    .sort((a, b) => {
-      let va = a[sortField] || ''
-      let vb = b[sortField] || ''
-      if (sortField === 'status') {
-        va = getTuitionStatus(a.ultimoPago).order
-        vb = getTuitionStatus(b.ultimoPago).order
-        return sortAsc ? va - vb : vb - va
-      }
-      return sortAsc
-        ? va.localeCompare(vb)
-        : vb.localeCompare(va)
-    })
+  const levelCounts = useMemo(() => {
+    const counts = { preescolar: 0, primaria: 0, secundaria: 0 }
+    for (const s of students) {
+      if (counts[s.nivel] !== undefined) counts[s.nivel]++
+    }
+    return counts
+  }, [students])
+
+  const filtered = useMemo(() => {
+    const q = search.toLowerCase().trim()
+    return students
+      .filter(s => {
+        const matchQ = !q ||
+          s.nombre.toLowerCase().includes(q) ||
+          s.apellido.toLowerCase().includes(q) ||
+          (s.matricula || '').toLowerCase().includes(q) ||
+          s.telefono.includes(q) ||
+          (s.email || '').toLowerCase().includes(q)
+        const matchN = filterNivel === 'all' || s.nivel === filterNivel
+        const matchS = filterStatus === 'all' || getTuitionStatus(s.ultimoPago).label === filterStatus
+        return matchQ && matchN && matchS
+      })
+      .sort((a, b) => {
+        if (sortField === 'status') {
+          const va = getTuitionStatus(a.ultimoPago).order
+          const vb = getTuitionStatus(b.ultimoPago).order
+          return sortAsc ? va - vb : vb - va
+        }
+        const va = a[sortField] || ''
+        const vb = b[sortField] || ''
+        return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va)
+      })
+  }, [students, search, filterNivel, filterStatus, sortField, sortAsc])
+
+  const pendingReminders = useMemo(() => {
+    return students.filter(s => getTuitionStatus(s.ultimoPago).label !== 'VIGENTE')
+  }, [students])
+
+  const calendarStudents = useMemo(() => {
+    return students
+      .map(s => ({
+        ...s,
+        venc: getNextDueDate(s.ultimoPago),
+        st: getTuitionStatus(s.ultimoPago),
+      }))
+      .sort((a, b) => {
+        if (!a.venc && !b.venc) return 0
+        if (!a.venc) return -1
+        if (!b.venc) return 1
+        return a.venc - b.venc
+      })
+  }, [students])
+
+  const monthlyRevenueEstimate = useMemo(() => {
+    return students.reduce((sum, s) => sum + getCurrentTuition(s.nivel).amount, 0)
+  }, [students])
+
+  /* ── Auth ── */
+  const login = () => setAuth(true)
+  const logout = async () => {
+    try {
+      await apiFetch('/api/auth/admin/logout', { method: 'POST', body: '{}' })
+    } catch {
+      // Ignore network errors on logout
+    }
+    setAuth(false)
+    setStudents([])
+    setPaymentHistory([])
+    setNotifications([])
+    setAuditLogs([])
+  }
+
+  if (checkingAuth) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="w-10 h-10 rounded-full border-4 border-gray-200 border-t-[#1e3166] animate-spin" />
+      </div>
+    )
+  }
+
+  if (!auth) return <LoginScreen onLogin={login} />
 
   const toggleSort = field => {
     if (sortField === field) setSortAsc(a => !a)
     else { setSortField(field); setSortAsc(true) }
-  }
-
-  const SortIcon = ({ field }) => {
-    if (sortField !== field) return <ChevronUp className="w-3 h-3 text-gray-300" />
-    return sortAsc
-      ? <ChevronUp className="w-3 h-3 text-[#1e3166]" />
-      : <ChevronDown className="w-3 h-3 text-[#1e3166]" />
   }
 
   /* ── CRUD ── */
@@ -569,7 +713,7 @@ export default function Admin() {
         setModalAdd(false)
         showToast('Alumno agregado correctamente')
       } else {
-        const err = await res.json()
+        const err = await res.json().catch(() => ({}))
         showToast(err.error || 'Error al agregar alumno', 'error')
       }
     } catch {
@@ -590,7 +734,7 @@ export default function Admin() {
         setModalDetail(null)
         showToast('Datos actualizados')
       } else {
-        const err = await res.json()
+        const err = await res.json().catch(() => ({}))
         showToast(err.error || 'Error al actualizar', 'error')
       }
     } catch {
@@ -622,9 +766,9 @@ export default function Admin() {
       })
       if (res.ok) {
         const payment = await res.json()
-        const today = new Date().toISOString().split('T')[0]
-        setStudents(prev => prev.map(s => s.id === id ? { ...s, ultimoPago: today } : s))
-        setModalDetail(prev => prev ? { ...prev, ultimoPago: today } : null)
+        const newUltimoPago = payment.ultimoPago || new Date().toISOString().split('T')[0]
+        setStudents(prev => prev.map(s => s.id === id ? { ...s, ultimoPago: newUltimoPago } : s))
+        setModalDetail(prev => prev ? { ...prev, ultimoPago: newUltimoPago } : null)
         setPaymentHistory(prev => [payment, ...prev])
         showToast('Pago registrado — colegiatura VIGENTE')
       } else {
@@ -637,30 +781,34 @@ export default function Admin() {
 
   /* ── Render ── */
   const bg = dark ? 'bg-gray-900' : 'bg-gradient-to-br from-gray-50 via-white to-gray-100'
+  const cardSurface = dark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'
+  const inputSurface = dark
+    ? 'bg-gray-700 border-gray-600 text-white placeholder:text-gray-400 focus:border-blue-400'
+    : 'bg-gray-50 border-gray-100 text-gray-800 placeholder:text-gray-300 focus:border-[#1e3166] focus:bg-white'
+
   return (
     <div className={`min-h-screen ${bg} transition-colors duration-300`}>
       {/* Top bar */}
       <header className="sticky top-0 z-40 shadow-xl" style={{ background: 'linear-gradient(135deg, #0e1630 0%, #1e3166 60%, #132a14 100%)' }}>
         <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: 'radial-gradient(circle, #ffffff 1px, transparent 1px)', backgroundSize: '20px 20px' }} />
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="h-11 w-11 rounded-xl overflow-hidden ring-2 ring-white/15 shadow-lg">
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="h-10 w-10 sm:h-11 sm:w-11 rounded-xl overflow-hidden ring-2 ring-white/15 shadow-lg shrink-0">
               <img src="/logo.jpg" alt="IEA" className="h-full w-full object-cover" />
             </div>
-            <div>
-              <p className="text-white font-bold text-sm leading-tight tracking-wide">Panel de Administración</p>
-              <p className="text-blue-200/50 text-[11px] font-medium">Instituto Educativo Alegría · Valores para VIVIR</p>
+            <div className="min-w-0">
+              <p className="text-white font-bold text-sm leading-tight tracking-wide truncate">Panel de Administración</p>
+              <p className="text-blue-200/50 text-[11px] font-medium truncate hidden sm:block">Instituto Educativo Alegría · Valores para VIVIR</p>
             </div>
           </div>
-          <div className="flex items-center gap-1 sm:gap-2">
-            {/* Notification bell */}
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <div className="relative">
               <button onClick={() => setShowNotif(!showNotif)} className="p-2 text-blue-200/70 hover:text-white hover:bg-white/10 rounded-lg transition-all relative">
                 <Bell className="w-4 h-4" />
                 {vencidas > 0 && <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-red-500 rounded-full text-[9px] font-bold text-white flex items-center justify-center">{vencidas}</span>}
               </button>
               {showNotif && (
-                <div className="absolute right-0 mt-2 w-72 bg-white rounded-xl shadow-2xl border border-gray-100 overflow-hidden z-50">
+                <div className="absolute right-0 mt-2 w-[calc(100vw-2rem)] sm:w-72 max-w-xs bg-white rounded-xl shadow-2xl border border-gray-100 overflow-hidden z-50">
                   <div className="p-3 border-b border-gray-100 bg-gray-50">
                     <p className="text-xs font-bold text-gray-700">Notificaciones</p>
                   </div>
@@ -672,15 +820,20 @@ export default function Admin() {
                 </div>
               )}
             </div>
-            {/* Dark mode */}
             <button onClick={() => setDark(!dark)} className="p-2 text-blue-200/70 hover:text-white hover:bg-white/10 rounded-lg transition-all" title={dark ? 'Modo claro' : 'Modo oscuro'}>
               {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
             <button onClick={() => setModalPassword(true)} className="p-2 text-blue-200/70 hover:text-white hover:bg-white/10 rounded-lg transition-all" title="Cambiar contraseña">
               <Lock className="w-4 h-4" />
             </button>
-            {/* Export CSV */}
-            <button onClick={() => { exportCSV(students); showToast('Archivo CSV descargado') }} className="hidden sm:flex items-center gap-1.5 text-blue-200/70 hover:text-white hover:bg-white/10 px-2.5 py-2 rounded-lg transition-all text-xs font-medium">
+            <button onClick={() => {
+              exportCSV(students)
+              apiFetch('/api/audit/export-csv', {
+                method: 'POST',
+                body: JSON.stringify({ count: students.length }),
+              }).catch(() => {})
+              showToast('Archivo CSV descargado')
+            }} className="hidden sm:flex items-center gap-1.5 text-blue-200/70 hover:text-white hover:bg-white/10 px-2.5 py-2 rounded-lg transition-all text-xs font-medium">
               <Download className="w-3.5 h-3.5" /> CSV
             </button>
             <div className="w-px h-6 bg-white/10 mx-1" />
@@ -710,19 +863,20 @@ export default function Admin() {
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex gap-1 bg-white rounded-xl p-1 shadow-sm border border-gray-100">
+        <div className={`flex gap-1 rounded-xl p-1 shadow-sm border overflow-x-auto no-scrollbar ${cardSurface}`}>
           {[
             { id: 'alumnos', label: 'Alumnos', icon: Users },
             { id: 'reportes', label: 'Reportes', icon: BarChart3 },
             { id: 'calendario', label: 'Calendario', icon: Calendar },
             { id: 'notificaciones', label: 'WhatsApp', icon: Bell },
+            { id: 'auditoria', label: 'Auditoría', icon: ShieldCheck },
           ].map(({ id, label, icon: Icon }) => (
             <button key={id} onClick={() => setTab(id)}
-              className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-semibold transition-all ${tab === id
+              className={`shrink-0 sm:flex-1 flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-3 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-all ${tab === id
                 ? 'bg-[#1e3166] text-white shadow-md'
-                : 'text-gray-400 hover:text-gray-600 hover:bg-gray-50'
+                : dark ? 'text-gray-400 hover:text-gray-200 hover:bg-gray-700/50' : 'text-gray-400 hover:text-gray-600 hover:bg-gray-50'
                 }`}>
-              <Icon className="w-4 h-4" /> {label}
+              <Icon className="w-4 h-4 shrink-0" /> {label}
             </button>
           ))}
         </div>
@@ -731,14 +885,14 @@ export default function Admin() {
           {/* Stats */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {[
-              { label: 'Total alumnos', value: total, icon: Users, gradient: 'from-[#1e3166] to-[#2d4a9e]', ring: 'ring-blue-100', bg: 'bg-blue-50/50', border: 'border-blue-100', valueColor: 'text-[#1e3166]' },
-              { label: 'Vigentes', value: vigentes, icon: CheckCircle, gradient: 'from-[#166534] to-[#22a84a]', ring: 'ring-green-100', bg: 'bg-green-50/50', border: 'border-green-100', valueColor: 'text-[#166534]' },
-              { label: 'Por vencer', value: porVencer, icon: Clock, gradient: 'from-amber-600 to-amber-400', ring: 'ring-amber-100', bg: 'bg-amber-50/50', border: 'border-amber-100', valueColor: 'text-amber-700' },
-              { label: 'Vencidas', value: vencidas, icon: AlertCircle, gradient: 'from-red-600 to-red-400', ring: 'ring-red-100', bg: 'bg-red-50/50', border: 'border-red-100', valueColor: 'text-red-600' },
-            ].map(({ label, value, icon: Icon, gradient, ring, bg, border, valueColor }) => (
-              <div key={label} className={`${bg} border ${border} rounded-2xl p-5 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 group`}>
+              { label: 'Total alumnos', value: total, icon: Users, gradient: 'from-[#1e3166] to-[#2d4a9e]', ring: 'ring-blue-100', bg: dark ? 'bg-gray-800' : 'bg-blue-50/50', border: dark ? 'border-gray-700' : 'border-blue-100', valueColor: dark ? 'text-blue-300' : 'text-[#1e3166]' },
+              { label: 'Vigentes', value: vigentes, icon: CheckCircle, gradient: 'from-[#166534] to-[#22a84a]', ring: 'ring-green-100', bg: dark ? 'bg-gray-800' : 'bg-green-50/50', border: dark ? 'border-gray-700' : 'border-green-100', valueColor: dark ? 'text-green-400' : 'text-[#166534]' },
+              { label: 'Por vencer', value: porVencer, icon: Clock, gradient: 'from-amber-600 to-amber-400', ring: 'ring-amber-100', bg: dark ? 'bg-gray-800' : 'bg-amber-50/50', border: dark ? 'border-gray-700' : 'border-amber-100', valueColor: dark ? 'text-amber-400' : 'text-amber-700' },
+              { label: 'Vencidas', value: vencidas, icon: AlertCircle, gradient: 'from-red-600 to-red-400', ring: 'ring-red-100', bg: dark ? 'bg-gray-800' : 'bg-red-50/50', border: dark ? 'border-gray-700' : 'border-red-100', valueColor: dark ? 'text-red-400' : 'text-red-600' },
+            ].map(({ label, value, icon: Icon, gradient, ring, bg: cardBg, border, valueColor }) => (
+              <div key={label} className={`${cardBg} border ${border} rounded-2xl p-5 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 group`}>
                 <div className="flex items-center justify-between mb-3">
-                  <p className="text-xs text-gray-500 font-semibold uppercase tracking-wider">{label}</p>
+                  <p className={`text-xs font-semibold uppercase tracking-wider ${dark ? 'text-gray-400' : 'text-gray-500'}`}>{label}</p>
                   <div className={`w-9 h-9 rounded-xl bg-gradient-to-br ${gradient} flex items-center justify-center shadow-md ${ring} ring-2 group-hover:scale-110 transition-transform duration-300`}>
                     <Icon className="w-4 h-4 text-white" />
                   </div>
@@ -753,22 +907,20 @@ export default function Admin() {
           </div>
 
           {/* Toolbar */}
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 flex flex-wrap gap-3 items-center">
-            {/* Search */}
-            <div className="relative flex-1 min-w-48 group">
+          <div className={`rounded-2xl shadow-sm border p-4 flex flex-col sm:flex-row sm:flex-wrap gap-3 items-stretch sm:items-center ${cardSurface}`}>
+            <div className="relative w-full sm:flex-1 sm:min-w-[220px] group">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-300 group-focus-within:text-[#1e3166] transition-colors" />
               <input
                 type="text" value={search} onChange={e => setSearch(e.target.value)}
-                placeholder="Buscar por nombre, teléfono o correo..."
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-gray-50 border-2 border-gray-100 focus:border-[#1e3166] focus:bg-white text-sm outline-none transition-all placeholder:text-gray-300"
+                placeholder="Buscar por nombre, matrícula, teléfono o correo..."
+                className={`w-full pl-10 pr-4 py-2.5 rounded-xl border-2 text-sm outline-none transition-all ${inputSurface}`}
               />
             </div>
 
-            {/* Filtro nivel */}
-            <div className="relative">
+            <div className="relative w-full sm:w-auto">
               <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
               <select value={filterNivel} onChange={e => setFilterNivel(e.target.value)}
-                className="pl-9 pr-8 py-2.5 rounded-xl bg-gray-50 border-2 border-gray-100 focus:border-[#1e3166] text-sm outline-none transition-all appearance-none cursor-pointer">
+                className={`w-full sm:w-auto pl-9 pr-8 py-2.5 rounded-xl border-2 text-sm outline-none transition-all appearance-none cursor-pointer ${inputSurface}`}>
                 <option value="all">Todos los niveles</option>
                 <option value="preescolar">Preescolar</option>
                 <option value="primaria">Primaria</option>
@@ -776,19 +928,17 @@ export default function Admin() {
               </select>
             </div>
 
-            {/* Filtro estado */}
             <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)}
-              className="py-2.5 px-3 pr-8 rounded-xl bg-gray-50 border-2 border-gray-100 focus:border-[#1e3166] text-sm outline-none transition-all appearance-none cursor-pointer">
+              className={`w-full sm:w-auto py-2.5 px-3 pr-8 rounded-xl border-2 text-sm outline-none transition-all appearance-none cursor-pointer ${inputSurface}`}>
               <option value="all">Todos los estados</option>
               <option value="VIGENTE">Vigente</option>
               <option value="POR VENCER">Por vencer</option>
               <option value="VENCIDA">Vencida</option>
             </select>
 
-            {/* Botón agregar */}
             <button
               onClick={() => setModalAdd(true)}
-              className="flex items-center gap-2 text-sm whitespace-nowrap ml-auto text-white font-bold py-2.5 px-5 rounded-xl shadow-lg hover:shadow-xl transform hover:scale-[1.02] active:scale-[0.98] transition-all duration-200"
+              className="w-full sm:w-auto flex items-center justify-center gap-2 text-sm whitespace-nowrap sm:ml-auto text-white font-bold py-2.5 px-5 rounded-xl shadow-lg hover:shadow-xl transform hover:scale-[1.02] active:scale-[0.98] transition-all duration-200"
               style={{ background: 'linear-gradient(135deg, #1e3166 0%, #166534 100%)' }}
             >
               <Plus className="w-4 h-4" />
@@ -796,11 +946,60 @@ export default function Admin() {
             </button>
           </div>
 
-          {/* Table */}
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-            <div className="overflow-x-auto">
+          {/* Mobile cards + Desktop table */}
+          <div className={`rounded-2xl shadow-sm border overflow-hidden ${cardSurface}`}>
+            {/* Mobile view (no horizontal scroll) */}
+            <div className={`md:hidden divide-y ${dark ? 'divide-gray-700' : 'divide-gray-100'}`}>
+              {loadingData ? (
+                <div className="text-center py-12 text-gray-400">
+                  <div className="w-8 h-8 mx-auto mb-3 rounded-full border-4 border-gray-200 border-t-[#1e3166] animate-spin" />
+                  Cargando alumnos...
+                </div>
+              ) : filtered.length === 0 ? (
+                <div className="text-center py-12 text-gray-400">
+                  <BookOpen className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                  No se encontraron alumnos
+                </div>
+              ) : filtered.map(s => {
+                const st = getTuitionStatus(s.ultimoPago)
+                return (
+                  <div key={s.id} className="p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className={`font-bold text-sm truncate ${dark ? 'text-white' : 'text-gray-900'}`}>{s.nombre} {s.apellido}</p>
+                        <p className="text-xs text-gray-400">{s.matricula}</p>
+                      </div>
+                      <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full shrink-0 ${st.color}`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${st.dot}`} />
+                        {st.label}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className={`inline-block px-2 py-0.5 rounded-full font-semibold ${NIVEL_COLORS[s.nivel] || 'bg-gray-100 text-gray-700'}`}>
+                        {NIVEL_LABELS[s.nivel] || s.nivel} · {s.grado} "{s.grupo}"
+                      </span>
+                      <span className="text-gray-400">Últ. pago: {fmtDate(s.ultimoPago)}</span>
+                    </div>
+                    <div className={`text-xs space-y-0.5 ${dark ? 'text-gray-300' : 'text-gray-600'}`}>
+                      <p className="truncate">Tutor: {s.nombrePadre || s.nombreMadre || '—'}</p>
+                      <p>Tel: {s.telefono}</p>
+                    </div>
+                    <div className="flex items-center gap-1 pt-1">
+                      <button onClick={() => setModalDetail(s)} className="flex-1 py-2 rounded-lg bg-blue-50 text-blue-700 text-xs font-semibold flex items-center justify-center gap-1"><Eye className="w-3.5 h-3.5" /> Ver</button>
+                      <button onClick={() => setModalEdit(s)} className="p-2 rounded-lg bg-indigo-50 text-indigo-700" title="Editar"><Edit2 className="w-3.5 h-3.5" /></button>
+                      <button onClick={() => registerPayment(s.id)} className="p-2 rounded-lg bg-green-50 text-green-700" title="Registrar pago"><CreditCard className="w-3.5 h-3.5" /></button>
+                      <button onClick={() => sendWhatsApp(s)} className="p-2 rounded-lg bg-emerald-50 text-emerald-700" title="WhatsApp"><MessageCircle className="w-3.5 h-3.5" /></button>
+                      <button onClick={() => setModalDelete(s)} className="p-2 rounded-lg bg-red-50 text-red-700" title="Eliminar"><Trash2 className="w-3.5 h-3.5" /></button>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+
+            {/* Desktop table */}
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="bg-gradient-to-r from-gray-50 to-gray-50/80 border-b border-gray-100">
+                <thead className={dark ? 'bg-gray-800/80 border-b border-gray-700' : 'bg-gradient-to-r from-gray-50 to-gray-50/80 border-b border-gray-100'}>
                   <tr>
                     {[
                       { label: 'Alumno', field: 'apellido' },
@@ -814,18 +1013,25 @@ export default function Admin() {
                       <th
                         key={label}
                         onClick={field ? () => toggleSort(field) : undefined}
-                        className={`text-left px-4 py-3 text-xs font-bold text-gray-500 uppercase tracking-wide whitespace-nowrap ${field ? 'cursor-pointer hover:text-gray-700 select-none' : ''}`}
+                        className={`text-left px-4 py-3 text-xs font-bold uppercase tracking-wide whitespace-nowrap ${dark ? 'text-gray-400' : 'text-gray-500'} ${field ? 'cursor-pointer hover:text-gray-700 select-none' : ''}`}
                       >
                         <span className="inline-flex items-center gap-1">
                           {label}
-                          {field && <SortIcon field={field} />}
+                          {field && <SortIcon field={field} sortField={sortField} sortAsc={sortAsc} />}
                         </span>
                       </th>
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-50">
-                  {filtered.length === 0 ? (
+                <tbody className={dark ? 'divide-y divide-gray-700' : 'divide-y divide-gray-50'}>
+                  {loadingData ? (
+                    <tr>
+                      <td colSpan={7} className="text-center py-12 text-gray-400">
+                        <div className="w-8 h-8 mx-auto mb-3 rounded-full border-4 border-gray-200 border-t-[#1e3166] animate-spin" />
+                        Cargando alumnos...
+                      </td>
+                    </tr>
+                  ) : filtered.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="text-center py-12 text-gray-400">
                         <BookOpen className="w-8 h-8 mx-auto mb-2 opacity-30" />
@@ -835,35 +1041,28 @@ export default function Admin() {
                   ) : filtered.map(s => {
                     const st = getTuitionStatus(s.ultimoPago)
                     return (
-                      <tr key={s.id} className="hover:bg-gray-50 transition-colors">
-                        {/* Nombre */}
+                      <tr key={s.id} className={`${dark ? 'hover:bg-gray-700/50' : 'hover:bg-gray-50'} transition-colors`}>
                         <td className="px-4 py-3">
-                          <p className="font-semibold text-gray-900">{s.nombre} {s.apellido}</p>
+                          <p className={`font-semibold ${dark ? 'text-white' : 'text-gray-900'}`}>{s.nombre} {s.apellido}</p>
                           <p className="text-xs text-gray-400">{s.matricula}</p>
                         </td>
-                        {/* Nivel */}
                         <td className="px-4 py-3">
-                          <span className={`inline-block text-xs px-2 py-0.5 rounded-full font-semibold ${NIVEL_COLORS[s.nivel]}`}>
-                            {NIVEL_LABELS[s.nivel]}
+                          <span className={`inline-block text-xs px-2 py-0.5 rounded-full font-semibold ${NIVEL_COLORS[s.nivel] || 'bg-gray-100 text-gray-700'}`}>
+                            {NIVEL_LABELS[s.nivel] || s.nivel}
                           </span>
-                          <p className="text-xs text-gray-500 mt-0.5">{s.grado} "{s.grupo}"</p>
+                          <p className={`text-xs mt-0.5 ${dark ? 'text-gray-400' : 'text-gray-500'}`}>{s.grado} "{s.grupo}"</p>
                         </td>
-                        {/* Tutor */}
                         <td className="px-4 py-3">
-                          <p className="text-gray-700">{s.nombrePadre || s.nombreMadre || '—'}</p>
+                          <p className={dark ? 'text-gray-300' : 'text-gray-700'}>{s.nombrePadre || s.nombreMadre || '—'}</p>
                         </td>
-                        {/* Teléfono */}
-                        <td className="px-4 py-3 text-gray-600">{s.telefono}</td>
-                        {/* Último pago */}
-                        <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{fmtDate(s.ultimoPago)}</td>
-                        {/* Estado */}
+                        <td className={`px-4 py-3 ${dark ? 'text-gray-300' : 'text-gray-600'}`}>{s.telefono}</td>
+                        <td className={`px-4 py-3 whitespace-nowrap ${dark ? 'text-gray-300' : 'text-gray-600'}`}>{fmtDate(s.ultimoPago)}</td>
                         <td className="px-4 py-3">
                           <span className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full ${st.color}`}>
                             <span className={`w-1.5 h-1.5 rounded-full ${st.dot}`} />
                             {st.label}
                           </span>
                         </td>
-                        {/* Acciones */}
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-1">
                             <button
@@ -910,9 +1109,9 @@ export default function Admin() {
               </table>
             </div>
             {filtered.length > 0 && (
-              <div className="px-5 py-3.5 border-t border-gray-100 bg-gradient-to-r from-gray-50 to-white text-xs text-gray-400 flex items-center justify-between">
-                <span>Mostrando <strong className="text-gray-600">{filtered.length}</strong> de <strong className="text-gray-600">{total}</strong> alumnos</span>
-                <span className="text-[10px] text-gray-300">Instituto Educativo Alegría · Panel Admin</span>
+              <div className={`px-5 py-3.5 border-t text-xs text-gray-400 flex items-center justify-between ${dark ? 'border-gray-700 bg-gray-800/50' : 'border-gray-100 bg-gradient-to-r from-gray-50 to-white'}`}>
+                <span>Mostrando <strong className={dark ? 'text-gray-200' : 'text-gray-600'}>{filtered.length}</strong> de <strong className={dark ? 'text-gray-200' : 'text-gray-600'}>{total}</strong> alumnos</span>
+                <span className="text-[10px] text-gray-400">Instituto Educativo Alegría · Panel Admin</span>
               </div>
             )}
           </div>
@@ -921,17 +1120,13 @@ export default function Admin() {
         {/* ═══ REPORTES TAB ═══ */}
         {tab === 'reportes' && (
           <div className="space-y-6">
-            {/* Charts row */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* Donut chart - Students by level */}
-              <div className={`${dark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'} rounded-2xl shadow-sm border p-6`}>
+              <div className={`${cardSurface} rounded-2xl shadow-sm border p-6`}>
                 <h3 className={`font-bold text-sm mb-4 ${dark ? 'text-white' : 'text-gray-900'}`}>Alumnos por nivel</h3>
-                <div className="flex items-center justify-center gap-8">
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-6 sm:gap-8">
                   <div className="relative w-36 h-36">
                     {(() => {
-                      const pre = students.filter(s => s.nivel === 'preescolar').length
-                      const pri = students.filter(s => s.nivel === 'primaria').length
-                      const sec = students.filter(s => s.nivel === 'secundaria').length
+                      const { preescolar: pre, primaria: pri, secundaria: sec } = levelCounts
                       const t = pre + pri + sec || 1
                       const p1 = (pre / t) * 100
                       const p2 = (pri / t) * 100
@@ -940,20 +1135,20 @@ export default function Admin() {
                           <circle cx="18" cy="18" r="15.9" fill="none" stroke="#f9a8d4" strokeWidth="3" strokeDasharray={`${p1} ${100 - p1}`} strokeDashoffset="0" />
                           <circle cx="18" cy="18" r="15.9" fill="none" stroke="#93c5fd" strokeWidth="3" strokeDasharray={`${p2} ${100 - p2}`} strokeDashoffset={`${-p1}`} />
                           <circle cx="18" cy="18" r="15.9" fill="none" stroke="#6ee7b7" strokeWidth="3" strokeDasharray={`${100 - p1 - p2} ${p1 + p2}`} strokeDashoffset={`${-(p1 + p2)}`} />
-                          <text x="18" y="19" textAnchor="middle" className="fill-gray-800 text-[6px] font-bold rotate-90 origin-center">{t}</text>
+                          <text x="18" y="19" textAnchor="middle" className={`${dark ? 'fill-white' : 'fill-gray-800'} text-[6px] font-bold rotate-90 origin-center`}>{pre + pri + sec}</text>
                         </svg>
                       )
                     })()}
                   </div>
                   <div className="space-y-3">
-                    <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-pink-300" /><span className={`text-sm ${dark ? 'text-gray-300' : 'text-gray-600'}`}>Preescolar ({students.filter(s => s.nivel === 'preescolar').length})</span></div>
-                    <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-blue-300" /><span className={`text-sm ${dark ? 'text-gray-300' : 'text-gray-600'}`}>Primaria ({students.filter(s => s.nivel === 'primaria').length})</span></div>
-                    <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-emerald-300" /><span className={`text-sm ${dark ? 'text-gray-300' : 'text-gray-600'}`}>Secundaria ({students.filter(s => s.nivel === 'secundaria').length})</span></div>
+                    <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-pink-300" /><span className={`text-sm ${dark ? 'text-gray-300' : 'text-gray-600'}`}>Preescolar ({levelCounts.preescolar})</span></div>
+                    <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-blue-300" /><span className={`text-sm ${dark ? 'text-gray-300' : 'text-gray-600'}`}>Primaria ({levelCounts.primaria})</span></div>
+                    <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-emerald-300" /><span className={`text-sm ${dark ? 'text-gray-300' : 'text-gray-600'}`}>Secundaria ({levelCounts.secundaria})</span></div>
                   </div>
                 </div>
               </div>
-              {/* Bar chart - Tuition status */}
-              <div className={`${dark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'} rounded-2xl shadow-sm border p-6`}>
+
+              <div className={`${cardSurface} rounded-2xl shadow-sm border p-6`}>
                 <h3 className={`font-bold text-sm mb-4 ${dark ? 'text-white' : 'text-gray-900'}`}>Estado de colegiaturas</h3>
                 <div className="space-y-4 mt-6">
                   {[
@@ -975,14 +1170,12 @@ export default function Admin() {
               </div>
             </div>
 
-            {/* Revenue + Payment History */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              {/* Revenue summary */}
-              <div className={`${dark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'} rounded-2xl shadow-sm border p-6`}>
+              <div className={`${cardSurface} rounded-2xl shadow-sm border p-6`}>
                 <h3 className={`font-bold text-sm mb-4 ${dark ? 'text-white' : 'text-gray-900'}`}>Ingresos estimados</h3>
                 <div className="space-y-3">
                   {['preescolar', 'primaria', 'secundaria'].map(n => {
-                    const count = students.filter(s => s.nivel === n).length
+                    const count = levelCounts[n]
                     return (
                       <div key={n} className="flex justify-between items-center">
                         <span className={`text-sm capitalize ${dark ? 'text-gray-300' : 'text-gray-600'}`}>{n} ({count})</span>
@@ -993,12 +1186,12 @@ export default function Admin() {
                   <hr className={dark ? 'border-gray-700' : 'border-gray-100'} />
                   <div className="flex justify-between items-center">
                     <span className="font-bold text-sm text-[#166534]">Total mensual</span>
-                    <span className="font-extrabold text-lg text-[#166534]">${students.reduce((s, st) => s + getCurrentTuition(st.nivel).amount, 0).toLocaleString()}</span>
+                    <span className="font-extrabold text-lg text-[#166534]">${monthlyRevenueEstimate.toLocaleString()}</span>
                   </div>
                 </div>
               </div>
-              {/* Recent payments */}
-              <div className={`lg:col-span-2 ${dark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'} rounded-2xl shadow-sm border p-6`}>
+
+              <div className={`lg:col-span-2 ${cardSurface} rounded-2xl shadow-sm border p-6`}>
                 <h3 className={`font-bold text-sm mb-4 ${dark ? 'text-white' : 'text-gray-900'}`}>Historial de pagos recientes</h3>
                 {paymentHistory.length === 0 ? (
                   <p className="text-center text-sm text-gray-400 py-8">No hay pagos registrados aún</p>
@@ -1008,7 +1201,7 @@ export default function Admin() {
                       <div key={p.id} className={`flex items-center justify-between p-3 rounded-xl ${dark ? 'bg-gray-700/50' : 'bg-gray-50'}`}>
                         <div>
                           <p className={`font-semibold text-sm ${dark ? 'text-white' : 'text-gray-900'}`}>{p.studentName}</p>
-                          <p className={`text-xs ${dark ? 'text-gray-400' : 'text-gray-400'}`}>{fmtDate(p.date)} · Folio #{p.folio}</p>
+                          <p className="text-xs text-gray-400">{fmtDate(p.date)} · Folio #{p.folio}</p>
                         </div>
                         <span className="font-bold text-sm text-[#166534]">${p.amount?.toLocaleString()}</span>
                       </div>
@@ -1022,39 +1215,39 @@ export default function Admin() {
 
         {/* ═══ CALENDARIO TAB ═══ */}
         {tab === 'calendario' && (
-          <div className={`${dark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'} rounded-2xl shadow-sm border p-6`}>
+          <div className={`${cardSurface} rounded-2xl shadow-sm border p-6`}>
             <h3 className={`font-bold text-sm mb-6 ${dark ? 'text-white' : 'text-gray-900'}`}>Próximos vencimientos de colegiatura</h3>
             <div className="space-y-2">
-              {students
-                .map(s => {
-                  const venc = new Date(s.ultimoPago)
-                  venc.setDate(venc.getDate() + 30)
-                  const st = getTuitionStatus(s.ultimoPago)
-                  return { ...s, venc, st }
-                })
-                .sort((a, b) => a.venc - b.venc)
-                .map(s => (
-                  <div key={s.id} className={`flex items-center gap-4 p-3 rounded-xl ${dark ? 'hover:bg-gray-700/50' : 'hover:bg-gray-50'} transition-colors`}>
-                    <div className={`w-12 h-12 rounded-xl flex flex-col items-center justify-center text-xs font-bold shrink-0 ${s.st.label === 'VENCIDA' ? 'bg-red-100 text-red-700' :
-                      s.st.label === 'POR VENCER' ? 'bg-amber-100 text-amber-700' :
-                        'bg-green-100 text-green-700'
-                      }`}>
-                      <span className="text-[10px] uppercase">{s.venc.toLocaleDateString('es-MX', { month: 'short' })}</span>
-                      <span className="text-base leading-none">{s.venc.getDate()}</span>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className={`font-semibold text-sm ${dark ? 'text-white' : 'text-gray-900'}`}>{s.nombre} {s.apellido}</p>
-                      <p className={`text-xs ${dark ? 'text-gray-400' : 'text-gray-400'}`}>{NIVEL_LABELS[s.nivel]} · {s.grado} "{s.grupo}"</p>
-                    </div>
-                    <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full ${s.st.color}`}>
-                      <span className={`w-1.5 h-1.5 rounded-full ${s.st.dot}`} />{s.st.label}
-                    </span>
-                    <span className={`text-sm font-bold ${dark ? 'text-gray-300' : 'text-gray-700'}`}>${TUITION[s.nivel]?.amount?.toLocaleString()}</span>
-                    <button onClick={() => sendWhatsApp(s)} title="WhatsApp" className="p-1.5 hover:bg-green-50 text-gray-400 hover:text-green-600 rounded-lg transition-colors">
-                      <MessageCircle className="w-4 h-4" />
-                    </button>
+              {calendarStudents.map(s => (
+                <div key={s.id} className={`flex flex-wrap sm:flex-nowrap items-center gap-3 sm:gap-4 p-3 rounded-xl ${dark ? 'hover:bg-gray-700/50' : 'hover:bg-gray-50'} transition-colors`}>
+                  <div className={`w-12 h-12 rounded-xl flex flex-col items-center justify-center text-xs font-bold shrink-0 ${s.st.label === 'VENCIDA' ? 'bg-red-100 text-red-700' :
+                    s.st.label === 'POR VENCER' ? 'bg-amber-100 text-amber-700' :
+                      'bg-green-100 text-green-700'
+                    }`}>
+                    {s.venc ? (
+                      <>
+                        <span className="text-[10px] uppercase">{s.venc.toLocaleDateString('es-MX', { month: 'short' })}</span>
+                        <span className="text-base leading-none">{s.venc.getDate()}</span>
+                      </>
+                    ) : (
+                      <span className="text-[10px] text-center leading-tight">Sin pago</span>
+                    )}
                   </div>
-                ))}
+                  <div className="flex-1 min-w-0">
+                    <p className={`font-semibold text-sm ${dark ? 'text-white' : 'text-gray-900'}`}>{s.nombre} {s.apellido}</p>
+                    <p className="text-xs text-gray-400">{NIVEL_LABELS[s.nivel] || s.nivel} · {s.grado} "{s.grupo}"</p>
+                  </div>
+                  <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full ${s.st.color}`}>
+                    <span className={`w-1.5 h-1.5 rounded-full ${s.st.dot}`} />{s.st.label}
+                  </span>
+                  <span className={`text-sm font-bold ${dark ? 'text-gray-300' : 'text-gray-700'}`}>
+                    ${getCurrentTuition(s.nivel).amount.toLocaleString()}
+                  </span>
+                  <button onClick={() => sendWhatsApp(s)} title="WhatsApp" className="p-1.5 hover:bg-green-50 text-gray-400 hover:text-green-600 rounded-lg transition-colors">
+                    <MessageCircle className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
             </div>
           </div>
         )}
@@ -1062,19 +1255,18 @@ export default function Admin() {
         {/* ═══ NOTIFICACIONES TAB ═══ */}
         {tab === 'notificaciones' && (
           <div className="space-y-6">
-            {/* Actions */}
-            <div className={`${dark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'} rounded-2xl shadow-sm border p-6`}>
-              <div className="flex items-center justify-between mb-4">
+            <div className={`${cardSurface} rounded-2xl shadow-sm border p-6`}>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                 <div>
-                  <h3 className={`font-bold text-sm ${dark ? 'text-white' : 'text-gray-900'}`}>Recordatorios Automaticos de WhatsApp</h3>
-                  <p className={`text-xs mt-1 ${dark ? 'text-gray-400' : 'text-gray-500'}`}>Se envian automaticamente todos los dias a las 9:00 AM via Twilio</p>
+                  <h3 className={`font-bold text-sm ${dark ? 'text-white' : 'text-gray-900'}`}>Recordatorios Automáticos de WhatsApp</h3>
+                  <p className={`text-xs mt-1 ${dark ? 'text-gray-400' : 'text-gray-500'}`}>Se envían automáticamente todos los días a las 9:00 AM vía Twilio</p>
                 </div>
                 <button
                   onClick={async () => {
                     setSendingReminders(true)
                     try {
-                      const res = await apiFetch('/api/notifications/send-now', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
-                      const data = await res.json()
+                      const res = await apiFetch('/api/notifications/send-now', { method: 'POST', body: '{}' })
+                      const data = await res.json().catch(() => ({}))
                       if (res.ok) {
                         showToast(`Enviados: ${data.sent} | Fallidos: ${data.failed} | Omitidos: ${data.skipped}`)
                         const notifRes = await apiFetch('/api/notifications')
@@ -1083,7 +1275,7 @@ export default function Admin() {
                         showToast(data.error || 'Error al enviar', 'error')
                       }
                     } catch {
-                      showToast('Error de conexion', 'error')
+                      showToast('Error de conexión', 'error')
                     } finally {
                       setSendingReminders(false)
                     }
@@ -1096,50 +1288,42 @@ export default function Admin() {
                 </button>
               </div>
 
-              {/* Pending students summary */}
-              {(() => {
-                const pending = students.filter(s => {
-                  const st = getTuitionStatus(s.ultimoPago)
-                  return st.label !== 'VIGENTE'
-                })
-                return pending.length > 0 ? (
-                  <div className={`rounded-xl p-4 ${dark ? 'bg-amber-900/20 border-amber-800' : 'bg-amber-50 border-amber-200'} border`}>
-                    <p className={`text-sm font-semibold ${dark ? 'text-amber-300' : 'text-amber-800'}`}>
-                      <AlertTriangle className="w-4 h-4 inline mr-1" />
-                      {pending.length} alumno{pending.length !== 1 ? 's' : ''} con colegiatura por vencer o vencida
-                    </p>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {pending.slice(0, 10).map(s => {
-                        const st = getTuitionStatus(s.ultimoPago)
-                        return (
-                          <span key={s.id} className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-1 rounded-full ${st.color}`}>
-                            {s.nombre} {s.apellido} — {st.label}
-                          </span>
-                        )
-                      })}
-                      {pending.length > 10 && <span className={`text-xs ${dark ? 'text-gray-400' : 'text-gray-500'}`}>+{pending.length - 10} mas</span>}
-                    </div>
+              {pendingReminders.length > 0 ? (
+                <div className={`rounded-xl p-4 ${dark ? 'bg-amber-900/20 border-amber-800' : 'bg-amber-50 border-amber-200'} border`}>
+                  <p className={`text-sm font-semibold ${dark ? 'text-amber-300' : 'text-amber-800'}`}>
+                    <AlertTriangle className="w-4 h-4 inline mr-1" />
+                    {pendingReminders.length} alumno{pendingReminders.length !== 1 ? 's' : ''} con colegiatura por vencer o vencida
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {pendingReminders.slice(0, 10).map(s => {
+                      const st = getTuitionStatus(s.ultimoPago)
+                      return (
+                        <span key={s.id} className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-1 rounded-full ${st.color}`}>
+                          {s.nombre} {s.apellido} — {st.label}
+                        </span>
+                      )
+                    })}
+                    {pendingReminders.length > 10 && <span className={`text-xs ${dark ? 'text-gray-400' : 'text-gray-500'}`}>+{pendingReminders.length - 10} más</span>}
                   </div>
-                ) : (
-                  <div className={`rounded-xl p-4 ${dark ? 'bg-green-900/20 border-green-800' : 'bg-green-50 border-green-200'} border`}>
-                    <p className={`text-sm font-semibold ${dark ? 'text-green-300' : 'text-green-800'}`}>
-                      <CheckCircle className="w-4 h-4 inline mr-1" />
-                      Todas las colegiaturas estan al dia
-                    </p>
-                  </div>
-                )
-              })()}
+                </div>
+              ) : (
+                <div className={`rounded-xl p-4 ${dark ? 'bg-green-900/20 border-green-800' : 'bg-green-50 border-green-200'} border`}>
+                  <p className={`text-sm font-semibold ${dark ? 'text-green-300' : 'text-green-800'}`}>
+                    <CheckCircle className="w-4 h-4 inline mr-1" />
+                    Todas las colegiaturas están al día
+                  </p>
+                </div>
+              )}
             </div>
 
-            {/* Notification history */}
-            <div className={`${dark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'} rounded-2xl shadow-sm border p-6`}>
+            <div className={`${cardSurface} rounded-2xl shadow-sm border p-6`}>
               <h3 className={`font-bold text-sm mb-4 ${dark ? 'text-white' : 'text-gray-900'}`}>Historial de notificaciones</h3>
               {notifications.length === 0 ? (
-                <p className={`text-sm ${dark ? 'text-gray-400' : 'text-gray-500'}`}>No se han enviado notificaciones aun.</p>
+                <p className={`text-sm ${dark ? 'text-gray-400' : 'text-gray-500'}`}>No se han enviado notificaciones aún.</p>
               ) : (
                 <div className="space-y-2 max-h-[500px] overflow-y-auto">
                   {notifications.map(n => (
-                    <div key={n.id} className={`flex items-center gap-4 p-3 rounded-xl ${dark ? 'hover:bg-gray-700/50' : 'hover:bg-gray-50'} transition-colors`}>
+                    <div key={n.id} className={`flex flex-wrap sm:flex-nowrap items-center gap-3 sm:gap-4 p-3 rounded-xl ${dark ? 'hover:bg-gray-700/50' : 'hover:bg-gray-50'} transition-colors`}>
                       <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${n.status === 'sent' ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600'}`}>
                         {n.status === 'sent' ? <CheckCircle className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
                       </div>
@@ -1165,6 +1349,56 @@ export default function Admin() {
                 </div>
               )}
             </div>
+          </div>
+        )}
+
+        {/* ═══ AUDITORÍA TAB ═══ */}
+        {tab === 'auditoria' && (
+          <div className={`${cardSurface} rounded-2xl shadow-sm border p-6`}>
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <h3 className={`font-bold text-sm ${dark ? 'text-white' : 'text-gray-900'}`}>Bitácora de Auditoría</h3>
+                <p className={`text-xs mt-1 ${dark ? 'text-gray-400' : 'text-gray-500'}`}>Registro de acciones administrativas sensibles (últimos 100 eventos)</p>
+              </div>
+              <span className="text-xs font-semibold text-gray-400">{auditLogs.length} eventos</span>
+            </div>
+
+            {auditLogs.length === 0 ? (
+              <p className={`text-sm ${dark ? 'text-gray-400' : 'text-gray-500'}`}>No hay eventos registrados aún.</p>
+            ) : (
+              <div className="space-y-2 max-h-[550px] overflow-y-auto">
+                {auditLogs.map(log => {
+                  const meta = AUDIT_ACTION_META[log.action] || { label: log.action, color: 'bg-gray-100 text-gray-700' }
+                  return (
+                    <div key={log.id} className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3.5 rounded-xl border ${dark ? 'border-gray-700 hover:bg-gray-700/40' : 'border-gray-100 hover:bg-gray-50'} transition-colors`}>
+                      <div className="flex items-start sm:items-center gap-3 min-w-0">
+                        <span className={`inline-flex items-center text-[10px] font-bold px-2.5 py-1 rounded-full shrink-0 ${meta.color}`}>
+                          {meta.label}
+                        </span>
+                        <div className="min-w-0">
+                          <p className={`font-semibold text-sm truncate ${dark ? 'text-white' : 'text-gray-900'}`}>
+                            {log.target || meta.label}
+                          </p>
+                          <p className={`text-xs truncate ${dark ? 'text-gray-400' : 'text-gray-500'}`}>
+                            Por: <strong>{log.actor}</strong>
+                            {log.details ? ` · ${log.details}` : ''}
+                            {log.ip ? ` · IP: ${log.ip}` : ''}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="text-xs text-gray-400 whitespace-nowrap shrink-0">
+                        {new Date(log.createdAt).toLocaleDateString('es-MX', {
+                          day: '2-digit',
+                          month: 'short',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
           </div>
         )}
 

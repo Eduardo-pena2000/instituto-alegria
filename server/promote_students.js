@@ -1,5 +1,5 @@
-import { PrismaClient } from '@prisma/client'
-const prisma = new PrismaClient()
+import './lib/env.js'
+import prisma from './lib/prisma.js'
 
 async function main() {
   const students = await prisma.student.findMany()

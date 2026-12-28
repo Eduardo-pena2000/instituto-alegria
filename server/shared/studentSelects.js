@@ -1,0 +1,31 @@
+export const STUDENT_SAFE_SELECT = {
+  id: true,
+  matricula: true,
+  nombre: true,
+  apellido: true,
+  nivel: true,
+  grado: true,
+  grupo: true,
+  fechaNacimiento: true,
+  curp: true,
+  nombrePadre: true,
+  nombreMadre: true,
+  telefono: true,
+  email: true,
+  direccion: true,
+  fechaInscripcion: true,
+  ultimoPago: true,
+  createdAt: true,
+  updatedAt: true,
+}
+
+export const STUDENT_PARENT_SELECT = {
+  id: true,
+  nombre: true,
+  apellido: true,
+  nivel: true,
+  grado: true,
+  grupo: true,
+  fechaInscripcion: true,
+  ultimoPago: true,
+}

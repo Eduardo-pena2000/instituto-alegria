@@ -4,6 +4,7 @@ import { authenticateAdmin } from '../middleware/auth.js'
 import { sendWhatsAppReminder } from '../services/whatsapp.js'
 import { getTuitionStatus } from '../shared/helpers.js'
 import { checkAndSendReminders } from '../jobs/tuitionReminders.js'
+import { logAudit } from '../lib/audit.js'
 
 const router = Router()
 
@@ -34,7 +35,17 @@ router.get('/pending', async (req, res) => {
 
     // Fetch all students and all recent notifications in just 2 queries (instead of N+1)
     const [students, recentNotifications] = await Promise.all([
-      prisma.student.findMany(),
+      prisma.student.findMany({
+        select: {
+          id: true,
+          nombre: true,
+          apellido: true,
+          nivel: true,
+          grado: true,
+          telefono: true,
+          ultimoPago: true,
+        },
+      }),
       prisma.whatsAppNotification.findMany({
         where: { createdAt: { gte: oneDayAgo } },
         select: { studentId: true, type: true },
@@ -78,6 +89,10 @@ router.get('/pending', async (req, res) => {
 router.post('/send-now', async (req, res) => {
   try {
     const result = await checkAndSendReminders()
+    await logAudit(req, {
+      action: 'SEND_REMINDERS',
+      details: `Enviados: ${result.sent}, Fallidos: ${result.failed}, Omitidos: ${result.skipped}`,
+    })
     res.json({ message: 'Recordatorios procesados', ...result })
   } catch (err) {
     console.error('Error sending reminders:', err)
@@ -109,6 +124,12 @@ router.post('/send/:studentId', async (req, res) => {
         status: result.success ? 'sent' : 'failed',
         error: result.error,
       },
+    })
+
+    await logAudit(req, {
+      action: 'SEND_REMINDER',
+      target: `${student.nombre} ${student.apellido}`,
+      details: result.success ? 'Enviado' : `Fallido: ${result.error}`,
     })
 
     if (result.success) {

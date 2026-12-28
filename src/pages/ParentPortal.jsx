@@ -1,48 +1,18 @@
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Link } from 'react-router-dom'
 import {
-    Lock, ArrowRight, User, ShieldCheck, CreditCard,
-    LogOut, AlertCircle, FileText, ChevronRight, Calendar, ArrowLeft, CheckCircle,
+    ArrowRight, ShieldCheck, CreditCard,
+    LogOut, AlertCircle, FileText, Calendar, CheckCircle,
     BookOpen, Shirt, ChevronDown, ChevronUp, ShoppingCart, Package
 } from 'lucide-react'
-import { API_URL } from '../config'
-import { getTuitionStatus, fmtDate } from '../utils/helpers'
-import { getCurrentTuition } from '../utils/constants'
+import { apiFetch } from '../utils/auth'
+import { getTuitionStatus, fmtDate, getNextDueDate, fmtDateObj } from '../utils/helpers'
+import { getCurrentTuition, SCHOOL_CYCLE } from '../utils/constants'
 import { REQUISITOS } from '../utils/requisitosData'
 import SchoolStore from '../components/SchoolStore'
 
-/* ─── Session helpers ─────────────────────────────────── */
-function getParentSession() {
-    const data = sessionStorage.getItem('iea_parent_auth')
-    if (!data) return null
-    try {
-        const { token, studentId, expiresAt } = JSON.parse(data)
-        if (Date.now() > expiresAt) {
-            sessionStorage.removeItem('iea_parent_auth')
-            return null
-        }
-        return { token, studentId }
-    } catch {
-        sessionStorage.removeItem('iea_parent_auth')
-        return null
-    }
-}
-
-function setParentSession(token, studentId) {
-    sessionStorage.setItem('iea_parent_auth', JSON.stringify({
-        token,
-        studentId,
-        expiresAt: Date.now() + 24 * 60 * 60 * 1000,
-    }))
-}
-
-function clearParentSession() {
-    sessionStorage.removeItem('iea_parent_auth')
-}
-
 /* ─── Components ──────────────────────────────────────── */
 
-// ── Login ──
 function ParentLogin({ onLogin }) {
     const [curp, setCurp] = useState('')
     const [error, setError] = useState('')
@@ -53,25 +23,16 @@ function ParentLogin({ onLogin }) {
         setLoading(true)
         setError('')
         try {
-            const res = await fetch(`${API_URL}/api/auth/parent/login`, {
+            const res = await apiFetch('/api/auth/parent/login', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ curp }),
             })
             if (!res.ok) {
-                const data = await res.json()
+                const data = await res.json().catch(() => ({}))
                 throw new Error(data.error || 'CURP no encontrado')
             }
-            const { token, student: studentInfo } = await res.json()
-            setParentSession(token, studentInfo.id)
-
-            // Fetch full student data
-            const studentRes = await fetch(`${API_URL}/api/students/${studentInfo.id}`, {
-                headers: { Authorization: `Bearer ${token}` },
-            })
-            if (!studentRes.ok) throw new Error('Error al cargar datos del alumno')
-            const fullStudent = await studentRes.json()
-            onLogin(fullStudent, token)
+            const { student } = await res.json()
+            onLogin(student)
         } catch (err) {
             setError(err.message || 'CURP no encontrado. Por favor verifica los datos o contacta a la escuela.')
         } finally {
@@ -81,7 +42,6 @@ function ParentLogin({ onLogin }) {
 
     return (
         <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-gray-50 via-white to-gray-100 relative overflow-hidden">
-            {/* Background decoration */}
             <div className="absolute top-0 right-0 -mt-20 -mr-20 w-80 h-80 bg-blue-100 rounded-full blur-3xl opacity-50 mix-blend-multiply" />
             <div className="absolute bottom-0 left-0 -mb-20 -ml-20 w-80 h-80 bg-green-100 rounded-full blur-3xl opacity-50 mix-blend-multiply" />
 
@@ -117,8 +77,6 @@ function ParentLogin({ onLogin }) {
                             </div>
                         </div>
 
-
-
                         {error && (
                             <div className="flex items-start gap-2 p-4 bg-red-50 border border-red-100 rounded-xl text-sm text-red-600">
                                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -135,10 +93,10 @@ function ParentLogin({ onLogin }) {
                     </form>
                 </div>
                 <div className="mt-6 flex flex-col items-center gap-4">
-                    <a href="/" className="text-sm font-semibold text-[#1e3166] hover:text-[#166534] transition-colors flex items-center gap-1.5 bg-white px-4 py-2 rounded-lg shadow-sm border border-gray-100 hover:shadow-md">
+                    <Link to="/" className="text-sm font-semibold text-[#1e3166] hover:text-[#166534] transition-colors flex items-center gap-1.5 bg-white px-4 py-2 rounded-lg shadow-sm border border-gray-100 hover:shadow-md">
                         <ArrowRight className="w-4 h-4 rotate-180" />
                         Volver al sitio web principal
-                    </a>
+                    </Link>
                     <p className="text-center text-xs text-gray-400 font-medium">
                         Instituto Educativo Alegría · Valores para VIVIR
                     </p>
@@ -148,7 +106,6 @@ function ParentLogin({ onLogin }) {
     )
 }
 
-// ── Requisitos del Ciclo Escolar ──
 function RequisitosSection({ nivel }) {
     const [openSection, setOpenSection] = useState(null)
     const req = REQUISITOS[nivel]
@@ -160,7 +117,7 @@ function RequisitosSection({ nivel }) {
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
             <div className="p-6 border-b border-gray-100">
                 <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest flex items-center gap-2">
-                    <BookOpen className="w-4 h-4" /> Requisitos del Ciclo Escolar 2025-2026
+                    <BookOpen className="w-4 h-4" /> Requisitos del Ciclo Escolar {SCHOOL_CYCLE}
                 </h3>
                 <p className="text-sm text-gray-500 mt-2">
                     Lista de uniformes y materiales para <strong>{getCurrentTuition(nivel).label}</strong>
@@ -258,7 +215,7 @@ function RequisitosSection({ nivel }) {
         </div>
     )
 }
-// ── History Row (expandable for store orders) ──
+
 function HistoryRow({ h }) {
     const [expanded, setExpanded] = useState(false)
     const isStore = h.type === 'store'
@@ -288,7 +245,7 @@ function HistoryRow({ h }) {
                                 <>
                                     <span>•</span>
                                     <span className="text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100">
-                                        {h.status === 'delivered' ? 'Entregado' : 'Pendiente de entrega'}
+                                        {h.status === 'delivered' ? 'Entregado' : h.status === 'cancelled' ? 'Cancelado' : 'Pendiente de entrega'}
                                     </span>
                                 </>
                             )}
@@ -308,10 +265,9 @@ function HistoryRow({ h }) {
                 </div>
             </div>
 
-            {/* Expandable item breakdown */}
             {expanded && hasItems && (
                 <div className="px-4 sm:px-6 pb-5 pt-0">
-                    <div className="ml-14 bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
+                    <div className="sm:ml-14 bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
                         <div className="px-4 py-2.5 bg-gradient-to-r from-[#1e3166] to-[#243d80] flex items-center gap-2">
                             <Package className="w-3.5 h-3.5 text-white/70" />
                             <span className="text-xs font-bold text-white/90">Desglose de artículos</span>
@@ -354,75 +310,78 @@ function HistoryRow({ h }) {
     )
 }
 
-// ── Main Portal ──
 export default function ParentPortal() {
     const [student, setStudent] = useState(null)
+    const [checkingAuth, setCheckingAuth] = useState(true)
     const [history, setHistory] = useState([])
-    const [token, setToken] = useState(null)
     const [portalTab, setPortalTab] = useState('cuenta')
     const [storeCart, setStoreCart] = useState({})
     const navigate = useNavigate()
 
     const goToPay = () => navigate('/pago', { state: { student, fromPortal: true } })
 
-    // Restore session from sessionStorage
     useEffect(() => {
-        const session = getParentSession()
-        if (!session) return
-
-        setToken(session.token)
-        fetch(`${API_URL}/api/students/${session.studentId}`, {
-            headers: { Authorization: `Bearer ${session.token}` },
-        })
-            .then(r => r.ok ? r.json() : Promise.reject())
-            .then(setStudent)
-            .catch(() => {
-                clearParentSession()
-                setToken(null)
+        let active = true
+        apiFetch('/api/auth/parent/me')
+            .then(r => (r.ok ? r.json() : null))
+            .then(data => {
+                if (active && data?.student) setStudent(data.student)
             })
+            .catch(() => {})
+            .finally(() => {
+                if (active) setCheckingAuth(false)
+            })
+        return () => { active = false }
     }, [])
 
-    // Load payment history when student is available
     useEffect(() => {
-        if (!student || !token) return
-        fetch(`${API_URL}/api/payments/student/${student.id}`, {
-            headers: { Authorization: `Bearer ${token}` },
-        })
-            .then(r => r.ok ? r.json() : [])
+        if (!student) return
+        apiFetch(`/api/payments/student/${student.id}`)
+            .then(r => (r.ok ? r.json() : []))
             .then(setHistory)
             .catch(() => setHistory([]))
-    }, [student, token])
+    }, [student])
 
-    const handleLogin = (studentData, authToken) => {
+    const handleLogin = (studentData) => {
         setStudent(studentData)
-        setToken(authToken)
     }
 
-    const logout = () => {
-        clearParentSession()
+    const logout = async () => {
+        try {
+            await apiFetch('/api/auth/parent/logout', { method: 'POST', body: '{}' })
+        } catch {
+            // Ignore network errors on logout
+        }
         setStudent(null)
-        setToken(null)
+        setHistory([])
+        setStoreCart({})
+    }
+
+    if (checkingAuth) {
+        return (
+            <div className="min-h-screen flex items-center justify-center bg-gray-50">
+                <div className="w-10 h-10 rounded-full border-4 border-gray-200 border-t-[#1e3166] animate-spin" />
+            </div>
+        )
     }
 
     if (!student) return <ParentLogin onLogin={handleLogin} />
 
     const st = getTuitionStatus(student.ultimoPago)
     const tuition = getCurrentTuition(student.nivel)
-    const venc = new Date(student.ultimoPago)
-    venc.setDate(venc.getDate() + 30)
+    const venc = getNextDueDate(student.ultimoPago)
 
     return (
-        <div className="pt-16 md:pt-20 bg-gray-50 min-h-screen">
-            {/* Header */}
-            <header className="bg-white border-b border-gray-200 sticky top-[64px] md:top-[80px] z-30 shadow-sm backdrop-blur-md bg-white/90">
+        <div className="bg-gray-50 min-h-screen">
+            <header className="bg-white border-b border-gray-200 sticky top-0 z-30 shadow-sm backdrop-blur-md bg-white/90">
                 <div className="max-w-4xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
-                    <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 rounded-xl overflow-hidden shadow-md ring-2 ring-white">
+                    <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+                        <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl overflow-hidden shadow-md ring-2 ring-white shrink-0">
                             <img src="/logo.jpg" alt="IEA Logo" className="w-full h-full object-cover" />
                         </div>
-                        <div>
-                            <h1 className="font-extrabold text-gray-900 leading-tight text-lg tracking-tight">Portal de Padres</h1>
-                            <p className="text-xs text-gray-500 font-semibold tracking-wide">INSTITUTO EDUCATIVO ALEGRÍA</p>
+                        <div className="min-w-0">
+                            <h1 className="font-extrabold text-gray-900 leading-tight text-base sm:text-lg tracking-tight truncate">Portal de Padres</h1>
+                            <p className="text-[11px] sm:text-xs text-gray-500 font-semibold tracking-wide truncate">INSTITUTO EDUCATIVO ALEGRÍA</p>
                         </div>
                     </div>
                     <button onClick={logout} className="p-2 sm:px-4 sm:py-2 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors flex items-center gap-2 text-sm font-bold">
@@ -433,7 +392,6 @@ export default function ParentPortal() {
             </header>
 
             <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-
                 {/* Student Card */}
                 <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
                     <div className="p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6" style={{ background: 'linear-gradient(135deg, #1e3166 0%, #243d80 50%, #1a5a2f 100%)' }}>
@@ -448,7 +406,7 @@ export default function ParentPortal() {
                     </div>
                 </div>
 
-                {/* ── Tab Navigation ── */}
+                {/* Tab Navigation */}
                 <div className="flex gap-1 bg-white rounded-xl p-1 shadow-sm border border-gray-100">
                     {[
                         { id: 'cuenta', label: 'Mi Cuenta', icon: CreditCard },
@@ -456,16 +414,16 @@ export default function ParentPortal() {
                         { id: 'requisitos', label: 'Requisitos', icon: BookOpen },
                     ].map(({ id, label, icon: Icon }) => (
                         <button key={id} onClick={() => setPortalTab(id)}
-                            className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-semibold transition-all ${portalTab === id
+                            className={`flex-1 flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition-all ${portalTab === id
                                 ? 'bg-[#1e3166] text-white shadow-md'
                                 : 'text-gray-400 hover:text-gray-600 hover:bg-gray-50'
                                 }`}>
-                            <Icon className="w-4 h-4" /> <span className="hidden sm:inline">{label}</span>
+                            <Icon className="w-4 h-4 shrink-0" />
+                            <span className="truncate">{label}</span>
                         </button>
                     ))}
                 </div>
 
-                {/* ── TAB: Mi Cuenta ── */}
                 {portalTab === 'cuenta' && (
                     <>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -491,13 +449,17 @@ export default function ParentPortal() {
                                         <p className={`text-sm mt-1 mb-2 ${st.label === 'VIGENTE' ? 'text-green-700' :
                                             st.label === 'POR VENCER' ? 'text-amber-700' : 'text-red-700'
                                             }`}>
-                                            El pago mensual de <strong>{tuition?.display}</strong> cubre hasta el <strong>{fmtDate(venc.toISOString().split('T')[0])}</strong>.
-                                            {tuition?.isLate && (
-                                                <p className="mt-2 text-amber-700 bg-amber-50 p-2 rounded-lg border border-amber-200">
-                                                    <strong>Nota:</strong> Este monto incluye recargo por pago extemporáneo (después del día 10).
-                                                </p>
+                                            {venc ? (
+                                                <>El pago mensual de <strong>{tuition?.display}</strong> cubre hasta el <strong>{fmtDateObj(venc)}</strong>.</>
+                                            ) : (
+                                                <>Sin pagos registrados aún. Mensualidad actual: <strong>{tuition?.display}</strong>.</>
                                             )}
                                         </p>
+                                        {tuition?.isLate && (
+                                            <p className="mt-2 text-xs text-amber-700 bg-amber-50 p-2 rounded-lg border border-amber-200">
+                                                <strong>Nota:</strong> Este monto incluye recargo por pago extemporáneo (después del día 10).
+                                            </p>
+                                        )}
                                     </div>
                                 </div>
 
@@ -515,7 +477,7 @@ export default function ParentPortal() {
                             {/* School Info */}
                             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
                                 <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-6 flex items-center gap-2">
-                                    <Calendar className="w-4 h-4" /> Ciclo Escolar 2024-2025
+                                    <Calendar className="w-4 h-4" /> Ciclo Escolar {SCHOOL_CYCLE}
                                 </h3>
 
                                 <div className="space-y-4 text-sm">
@@ -561,16 +523,13 @@ export default function ParentPortal() {
                     </>
                 )}
 
-                {/* ── TAB: Tienda Escolar ── */}
                 {portalTab === 'tienda' && (
                     <SchoolStore nivel={student.nivel} studentName={`${student.nombre} ${student.apellido}`} studentId={student.id} cart={storeCart} setCart={setStoreCart} />
                 )}
 
-                {/* ── TAB: Requisitos ── */}
                 {portalTab === 'requisitos' && (
                     <RequisitosSection nivel={student.nivel} />
                 )}
-
             </main>
         </div>
     )

@@ -1,6 +1,6 @@
 import twilio from 'twilio'
 import { getCurrentTuition } from '../shared/tuition.js'
-import { fmtDate } from '../shared/helpers.js'
+import { fmtDate, normalizeMexicanPhone } from '../shared/helpers.js'
 
 let client = null
 
@@ -46,8 +46,8 @@ async function sendWhatsAppReminder(student, type) {
     return { success: false, messageSid: null, error: 'TWILIO_WHATSAPP_FROM not set' }
   }
 
-  const phone = student.telefono.replace(/\D/g, '')
-  if (!phone || phone.length < 10) {
+  const phone = normalizeMexicanPhone(student.telefono)
+  if (!phone) {
     return { success: false, messageSid: null, error: `Invalid phone: ${student.telefono}` }
   }
 

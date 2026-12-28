@@ -9,7 +9,17 @@ export async function checkAndSendReminders() {
 
   // Fetch all data in 2 queries instead of N+1
   const [students, recentNotifications] = await Promise.all([
-    prisma.student.findMany(),
+    prisma.student.findMany({
+      select: {
+        id: true,
+        nombre: true,
+        apellido: true,
+        nivel: true,
+        grado: true,
+        telefono: true,
+        ultimoPago: true,
+      },
+    }),
     prisma.whatsAppNotification.findMany({
       where: { createdAt: { gte: oneDayAgo } },
       select: { studentId: true, type: true },

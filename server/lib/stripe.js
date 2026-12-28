@@ -1,3 +1,4 @@
+import './env.js'
 import Stripe from 'stripe'
 
 const stripe = process.env.STRIPE_SECRET_KEY

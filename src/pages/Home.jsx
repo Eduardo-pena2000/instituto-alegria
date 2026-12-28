@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import SEO from '../components/SEO'
 import {
   GraduationCap, Users, Award, BookOpen, Star,
-  ChevronRight, CreditCard, Phone, ArrowRight,
+  ChevronRight, Phone, ArrowRight,
   CheckCircle, Heart, Target, Sparkles
 } from 'lucide-react'
 
@@ -101,7 +101,7 @@ export default function Home() {
           style={{ backgroundImage: 'radial-gradient(circle, #ffffff 1.5px, transparent 1.5px)', backgroundSize: '28px 28px' }}
         />
 
-        <div className="relative max-w-7xl mx-auto px-8 sm:px-10 lg:px-16 py-24">
+        <div className="relative max-w-7xl mx-auto px-5 sm:px-10 lg:px-16 py-24">
           <div className="max-w-xl">
 
             {/* Badge verde forestal sólido */}
@@ -112,10 +112,10 @@ export default function Home() {
 
             {/* Título */}
             <h1 className="font-black text-white tracking-tight leading-none mb-0">
-              <span className="block text-3xl md:text-4xl font-semibold text-blue-200/80 mb-2 tracking-wide">
+              <span className="block text-2xl sm:text-3xl md:text-4xl font-semibold text-blue-200/80 mb-2 tracking-wide">
                 Instituto Educativo
               </span>
-              <span className="block text-7xl md:text-8xl">Alegría</span>
+              <span className="block text-5xl sm:text-7xl md:text-8xl">Alegría</span>
             </h1>
 
             {/* Línea decorativa verde forestal */}
@@ -181,9 +181,9 @@ export default function Home() {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {levels.map((lvl) => (
-              <div key={lvl.title} className={`card border ${lvl.border}`}>
+              <div key={lvl.title} className={`card group border ${lvl.border}`}>
                 <div className="relative h-52 overflow-hidden">
-                  <img src={lvl.img} alt={lvl.title} className="w-full h-full object-cover" />
+                  <img src={lvl.img} alt={lvl.title} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                   <div className={`absolute inset-0 bg-gradient-to-t ${lvl.color} opacity-60`} />
                   <div className="absolute bottom-4 left-4">
                     <h3 className="text-2xl font-bold text-white">{lvl.title}</h3>
@@ -229,10 +229,10 @@ export default function Home() {
               { title: 'Cafetería Saludable', desc: 'Menús balanceados supervisados por nutriólogos.', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=600&q=80' },
             ].map((facility) => (
               <div key={facility.title} className="group relative rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all h-64">
-                <img src={facility.img} alt={facility.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                <img src={facility.img} alt={facility.title} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#1e3166]/90 via-[#1e3166]/40 to-transparent flex flex-col justify-end p-6">
                   <h3 className="text-xl font-bold text-white mb-1">{facility.title}</h3>
-                  <p className="text-blue-100/90 text-sm transform translate-y-4 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-300">
+                  <p className="text-blue-100/90 text-sm transform translate-y-0 opacity-100 sm:translate-y-4 sm:opacity-0 sm:group-hover:translate-y-0 sm:group-hover:opacity-100 transition-all duration-300">
                     {facility.desc}
                   </p>
                 </div>
@@ -274,12 +274,13 @@ export default function Home() {
               <img
                 src="https://images.unsplash.com/photo-1544717305-996b815c338c?w=700&q=80"
                 alt="Instalaciones escolares"
+                loading="lazy"
                 className="rounded-2xl shadow-2xl w-full object-cover h-96"
               />
-              <div className="absolute -bottom-5 -left-5 bg-gold-500 text-white p-4 rounded-2xl shadow-xl">
+              <div className="absolute bottom-3 left-3 sm:-bottom-5 sm:-left-5 bg-[#166534] text-white p-4 rounded-2xl shadow-xl">
                 <CheckCircle className="w-6 h-6 mb-1" />
                 <p className="font-bold text-lg">Incorporado a la SEP</p>
-                <p className="text-xs text-gold-100">Clave oficial certificada</p>
+                <p className="text-xs text-green-100">Clave oficial certificada</p>
               </div>
             </div>
           </div>
@@ -315,7 +316,7 @@ export default function Home() {
       </section>
 
       {/* ── CTA Banner ───────────────────────────── */}
-      <section className="py-16 bg-gold-500">
+      <section className="py-16" style={{ background: 'linear-gradient(135deg, #166534 0%, #1e3166 100%)' }}>
         <div className="max-w-4xl mx-auto px-4 text-center">
           <h2 className="text-3xl font-extrabold text-white mb-3">
             ¿Listo para inscribir a tu hijo?

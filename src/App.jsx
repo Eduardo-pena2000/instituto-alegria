@@ -15,6 +15,7 @@ const Payment = lazy(() => import('./pages/Payment'))
 const Contact = lazy(() => import('./pages/Contact'))
 const Admin = lazy(() => import('./pages/Admin'))
 const ParentPortal = lazy(() => import('./pages/ParentPortal'))
+const Privacy = lazy(() => import('./pages/Privacy'))
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -39,16 +40,6 @@ export default function App() {
   const location = useLocation()
   const isHiddenNav = location.pathname === '/admin' || location.pathname === '/portal'
 
-  // Security feature: Clear session tokens if the user navigates away from protected areas
-  useEffect(() => {
-    if (location.pathname !== '/admin') {
-      sessionStorage.removeItem('iea_auth')
-    }
-    if (location.pathname !== '/portal') {
-      sessionStorage.removeItem('iea_parent_auth')
-    }
-  }, [location.pathname])
-
   return (
     <ErrorBoundary>
       <ScrollToTop />
@@ -65,6 +56,7 @@ export default function App() {
             <Route path="/contacto" element={<Contact />} />
             <Route path="/admin" element={<Admin />} />
             <Route path="/portal" element={<ParentPortal />} />
+            <Route path="/privacidad" element={<Privacy />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>

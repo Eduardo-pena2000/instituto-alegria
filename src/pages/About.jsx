@@ -122,9 +122,9 @@ export default function About() {
             <h2 className="section-title">Nuestros Valores</h2>
             <p className="section-subtitle">Los principios que guían todo lo que hacemos en el Instituto Alegría.</p>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
             {values.map(({ icon: Icon, color, title, desc }) => (
-              <div key={title} className="card p-6 text-center hover:scale-105 transition-transform">
+              <div key={title} className="card p-6 text-center hover:-translate-y-1 transition-all duration-300">
                 <div className={`w-14 h-14 ${color} rounded-2xl flex items-center justify-center mx-auto mb-4`}>
                   <Icon className="w-7 h-7" />
                 </div>
@@ -144,14 +144,14 @@ export default function About() {
             <p className="section-subtitle">Dos décadas de crecimiento y compromiso con la educación.</p>
           </div>
           <div className="relative">
-            <div className="absolute left-8 top-0 bottom-0 w-0.5 bg-primary-200" />
-            <div className="space-y-8">
+            <div className="absolute left-6 sm:left-8 top-0 bottom-0 w-0.5 bg-primary-200" />
+            <div className="space-y-6 sm:space-y-8">
               {timeline.map(({ year, event }) => (
-                <div key={year} className="flex gap-6 items-start relative">
-                  <div className="w-16 h-16 bg-primary-700 rounded-2xl flex items-center justify-center shrink-0 z-10 shadow-lg">
+                <div key={year} className="flex gap-4 sm:gap-6 items-start relative">
+                  <div className="w-12 h-12 sm:w-16 sm:h-16 bg-primary-700 rounded-2xl flex items-center justify-center shrink-0 z-10 shadow-lg">
                     <span className="text-white font-bold text-xs">{year}</span>
                   </div>
-                  <div className="card p-4 flex-1 mt-2">
+                  <div className="card p-4 flex-1 mt-1 sm:mt-2">
                     <p className="font-medium text-gray-800">{event}</p>
                   </div>
                 </div>
@@ -174,6 +174,7 @@ export default function About() {
                 <img
                   src={member.img}
                   alt={member.name}
+                  loading="lazy"
                   className="w-full h-48 object-cover object-top"
                 />
                 <div className="p-5">

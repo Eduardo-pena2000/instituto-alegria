@@ -3,33 +3,40 @@ import { z } from 'zod'
 import bcrypt from 'bcryptjs'
 import prisma from '../lib/prisma.js'
 import { authenticateAdmin, authenticateAny } from '../middleware/auth.js'
+import { STUDENT_SAFE_SELECT, STUDENT_PARENT_SELECT } from '../shared/studentSelects.js'
+import { logAudit } from '../lib/audit.js'
 
 const router = Router()
 
 const StudentSchema = z.object({
-  matricula: z.string().min(1).max(20),
-  nombre: z.string().min(1).max(100),
-  apellido: z.string().min(1).max(100),
-  nivel: z.enum(['preescolar', 'primaria', 'secundaria']),
-  grado: z.string().min(1).max(20),
-  grupo: z.string().min(1).max(5),
-  fechaNacimiento: z.string().min(1),
-  curp: z.string().length(18),
-  nombrePadre: z.string().max(100).optional().default(''),
-  nombreMadre: z.string().max(100).optional().default(''),
-  telefono: z.string().min(1).max(30),
-  email: z.string().email().max(100),
-  direccion: z.string().min(1).max(300),
-  fechaInscripcion: z.string().min(1),
-  ultimoPago: z.string().optional().nullable(),
+  matricula: z.string().trim().min(1).max(20),
+  nombre: z.string().trim().min(1).max(100),
+  apellido: z.string().trim().min(1).max(100),
+  nivel: z.enum(['preescolar', 'primaria', 'secundaria', 'egresado']),
+  grado: z.string().trim().min(1).max(20),
+  grupo: z.string().trim().min(1).max(5),
+  fechaNacimiento: z.string().trim().min(1),
+  curp: z.string().trim().length(18).transform(v => v.toUpperCase()),
+  nombrePadre: z.string().trim().max(100).optional().default(''),
+  nombreMadre: z.string().trim().max(100).optional().default(''),
+  telefono: z.string().trim().min(1).max(30),
+  email: z.string().trim().email().max(100),
+  direccion: z.string().trim().min(1).max(300),
+  fechaInscripcion: z.string().trim().min(1),
+  ultimoPago: z.string().trim().optional().nullable().transform(v => v || null),
   pin: z.string().length(4).optional().default('1234'),
 })
 
-// GET /api/students — admin only, returns full PII
+const StudentUpdateSchema = StudentSchema.partial().extend({
+  pin: z.string().length(4).optional().or(z.literal('')).transform(v => v || undefined),
+})
+
+// GET /api/students — admin only, returns full PII (never PIN hash)
 router.get('/', authenticateAdmin, async (req, res) => {
   try {
     const students = await prisma.student.findMany({
       orderBy: { apellido: 'asc' },
+      select: STUDENT_SAFE_SELECT,
     })
     res.json(students)
   } catch (err) {
@@ -38,49 +45,16 @@ router.get('/', authenticateAdmin, async (req, res) => {
   }
 })
 
-// GET /api/students/search?q= — public (limited fields for payment flow)
-router.get('/search', async (req, res) => {
-  try {
-    const q = req.query.q
-    if (!q || q.length < 2) return res.json([])
-
-    const students = await prisma.student.findMany({
-      where: {
-        OR: [
-          { nombre: { contains: q, mode: 'insensitive' } },
-          { apellido: { contains: q, mode: 'insensitive' } },
-          { matricula: { contains: q, mode: 'insensitive' } },
-        ],
-      },
-      select: {
-        id: true,
-        matricula: true,
-        nombre: true,
-        apellido: true,
-        nivel: true,
-        grado: true,
-        grupo: true,
-        ultimoPago: true,
-      },
-      take: 6,
-    })
-    res.json(students)
-  } catch (err) {
-    console.error('Search students error:', err)
-    res.status(500).json({ error: 'Error en la búsqueda' })
-  }
-})
-
-// GET /api/students/:id — admin or parent (own student only)
+// GET /api/students/:id — admin or parent (own student only, least-privilege)
 router.get('/:id', authenticateAny, async (req, res) => {
   try {
-    // Parents can only see their own student
     if (req.user.role === 'parent' && req.user.studentId !== req.params.id) {
       return res.status(403).json({ error: 'Acceso denegado' })
     }
 
     const student = await prisma.student.findUnique({
       where: { id: req.params.id },
+      select: req.user.role === 'parent' ? STUDENT_PARENT_SELECT : STUDENT_SAFE_SELECT,
     })
     if (!student) return res.status(404).json({ error: 'Alumno no encontrado' })
     res.json(student)
@@ -98,11 +72,18 @@ router.post('/', authenticateAdmin, async (req, res) => {
       return res.status(400).json({ error: 'Datos inválidos', details: parsed.error.flatten() })
     }
 
-    // Hash the PIN before storing
     const data = { ...parsed.data }
     data.pin = await bcrypt.hash(data.pin, 10)
 
-    const student = await prisma.student.create({ data })
+    const student = await prisma.student.create({
+      data,
+      select: STUDENT_SAFE_SELECT,
+    })
+    await logAudit(req, {
+      action: 'CREATE_STUDENT',
+      target: `${student.nombre} ${student.apellido} (${student.matricula})`,
+      details: `${student.nivel} ${student.grado} "${student.grupo}"`,
+    })
     res.status(201).json(student)
   } catch (err) {
     if (err.code === 'P2002') {
@@ -117,20 +98,29 @@ router.post('/', authenticateAdmin, async (req, res) => {
 // PUT /api/students/:id — admin only
 router.put('/:id', authenticateAdmin, async (req, res) => {
   try {
-    const parsed = StudentSchema.partial().safeParse(req.body)
+    const parsed = StudentUpdateSchema.safeParse(req.body)
     if (!parsed.success) {
       return res.status(400).json({ error: 'Datos inválidos', details: parsed.error.flatten() })
     }
 
-    // Hash the PIN if it's being updated
     const data = { ...parsed.data }
     if (data.pin) {
       data.pin = await bcrypt.hash(data.pin, 10)
+    } else {
+      delete data.pin
     }
 
     const student = await prisma.student.update({
       where: { id: req.params.id },
       data,
+      select: STUDENT_SAFE_SELECT,
+    })
+    const changedFields = Object.keys(data).filter(k => k !== 'pin')
+    if (data.pin) changedFields.push('pin')
+    await logAudit(req, {
+      action: 'UPDATE_STUDENT',
+      target: `${student.nombre} ${student.apellido} (${student.matricula})`,
+      details: `Campos: ${changedFields.join(', ')}`,
     })
     res.json(student)
   } catch (err) {
@@ -149,7 +139,14 @@ router.put('/:id', authenticateAdmin, async (req, res) => {
 // DELETE /api/students/:id — admin only
 router.delete('/:id', authenticateAdmin, async (req, res) => {
   try {
-    await prisma.student.delete({ where: { id: req.params.id } })
+    const deleted = await prisma.student.delete({
+      where: { id: req.params.id },
+      select: { nombre: true, apellido: true, matricula: true },
+    })
+    await logAudit(req, {
+      action: 'DELETE_STUDENT',
+      target: `${deleted.nombre} ${deleted.apellido} (${deleted.matricula})`,
+    })
     res.json({ success: true })
   } catch (err) {
     if (err.code === 'P2025') {
@@ -157,27 +154,6 @@ router.delete('/:id', authenticateAdmin, async (req, res) => {
     }
     console.error('Delete student error:', err)
     res.status(500).json({ error: 'Error al eliminar alumno' })
-  }
-})
-
-// POST /api/students/verify-curp — for payment flow (returns only boolean)
-router.post('/verify-curp', async (req, res) => {
-  try {
-    const { studentId, curp } = req.body
-    if (!studentId || !curp) {
-      return res.status(400).json({ error: 'studentId y curp son requeridos' })
-    }
-
-    const student = await prisma.student.findUnique({ where: { id: studentId } })
-    if (!student) {
-      return res.status(404).json({ error: 'Alumno no encontrado' })
-    }
-
-    const verified = student.curp.toUpperCase() === curp.toUpperCase()
-    res.json({ verified })
-  } catch (err) {
-    console.error('Verify CURP error:', err)
-    res.status(500).json({ error: 'Error al verificar CURP' })
   }
 })
 

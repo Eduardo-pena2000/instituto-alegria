@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import SEO from '../components/SEO'
 import { MapPin, Phone, Mail, Clock, Facebook, Send, CheckCircle, AlertCircle } from 'lucide-react'
 
@@ -63,7 +64,7 @@ export default function Contact() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-14">
 
             {/* Info */}
-            <div>
+            <div className="min-w-0">
               <h2 className="text-2xl font-bold text-gray-900 mb-8">Información de contacto</h2>
 
               <div className="space-y-6 mb-10">
@@ -97,12 +98,12 @@ export default function Contact() {
                   <div className="w-12 h-12 bg-primary-100 rounded-xl flex items-center justify-center shrink-0">
                     <Mail className="w-6 h-6 text-primary-700" />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <h3 className="font-semibold text-gray-900">Correo electrónico</h3>
-                    <a href="mailto:info@institutoalegria.edu.mx" className="text-primary-600 hover:text-primary-700 transition-colors mt-0.5 block">
+                    <a href="mailto:info@institutoalegria.edu.mx" className="text-primary-600 hover:text-primary-700 transition-colors mt-0.5 block break-words">
                       info@institutoalegria.edu.mx
                     </a>
-                    <a href="mailto:admisiones@institutoalegria.edu.mx" className="text-primary-600 hover:text-primary-700 transition-colors block">
+                    <a href="mailto:admisiones@institutoalegria.edu.mx" className="text-primary-600 hover:text-primary-700 transition-colors block break-words">
                       admisiones@institutoalegria.edu.mx
                     </a>
                   </div>
@@ -138,7 +139,7 @@ export default function Contact() {
               </div>
 
               {/* Map placeholder */}
-              <div className="rounded-2xl overflow-hidden shadow-lg h-64 bg-gray-200 relative">
+              <div className="rounded-2xl overflow-hidden shadow-lg border border-gray-200/80 h-64 bg-gray-200 relative">
                 <iframe
                   title="Ubicación Instituto Educativo Alegría"
                   src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d120000!2d-99.1332!3d19.4326!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x85d1f92d8f5be741%3A0x9c698b4b5f4a4a4a!2sCiudad%20de%20M%C3%A9xico%2C%20CDMX!5e0!3m2!1ses!2smx!4v1234567890"
@@ -221,6 +222,12 @@ export default function Contact() {
                     <Send className="w-4 h-4" />
                     Enviar mensaje
                   </button>
+                  <p className="text-xs text-center text-gray-400">
+                    Al enviar este formulario aceptas nuestro{' '}
+                    <Link to="/privacidad" className="text-primary-700 underline hover:text-primary-800">
+                      Aviso de Privacidad
+                    </Link>.
+                  </p>
                 </form>
               )}
             </div>

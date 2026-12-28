@@ -26,9 +26,11 @@ export default function Footer() {
               href="https://www.facebook.com/InstitutoEducativoAlegria"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 mt-4 text-blue-400 hover:text-blue-300 transition-colors text-sm"
+              aria-label="Facebook Instituto Educativo Alegría"
+              className="inline-flex items-center gap-2 mt-4 text-blue-300 hover:text-white bg-white/5 hover:bg-white/10 px-3 py-1.5 rounded-lg transition-colors text-xs font-medium"
             >
-              <Facebook className="w-4 h-4" />
+              <Facebook className="w-4 h-4 shrink-0" />
+              <span>Síguenos en Facebook</span>
             </a>
           </div>
 
@@ -43,6 +45,7 @@ export default function Footer() {
                 { to: '/galeria', label: 'Instalaciones' },
                 { to: '/admisiones', label: 'Admisiones' },
                 { to: '/contacto', label: 'Contacto' },
+                { to: '/privacidad', label: 'Aviso de Privacidad' },
               ].map(({ to, label }) => (
                 <li key={to}>
                   <Link
@@ -102,7 +105,7 @@ export default function Footer() {
               </li>
               <li className="flex items-center gap-2 text-sm text-gray-400">
                 <Mail className="w-4 h-4 text-gold-400 shrink-0" />
-                <a href="mailto:info@institutoalegria.edu.mx" className="hover:text-white transition-colors">
+                <a href="mailto:info@institutoalegria.edu.mx" className="hover:text-white transition-colors break-all sm:break-normal">
                   info@institutoalegria.edu.mx
                 </a>
               </li>
@@ -114,7 +117,13 @@ export default function Footer() {
 
         <div className="border-t border-white/10 mt-12 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-gray-500">
           <p>© {year} Instituto Educativo Alegría. Todos los derechos reservados.</p>
-          <p>Diseñado con ❤️ para el aprendizaje</p>
+          <div className="flex items-center gap-4">
+            <Link to="/privacidad" className="hover:text-white transition-colors">
+              Aviso de Privacidad
+            </Link>
+            <span>•</span>
+            <p>Diseñado con ❤️ para el aprendizaje</p>
+          </div>
         </div>
       </div>
     </footer>

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import SEO from '../components/SEO'
 import { X, ZoomIn } from 'lucide-react'
 
@@ -22,6 +22,15 @@ const photos = [
 export default function Gallery() {
   const [activeCategory, setActiveCategory] = useState('Todas')
   const [lightbox, setLightbox] = useState(null)
+
+  useEffect(() => {
+    if (!lightbox) return
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setLightbox(null)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [lightbox])
 
   const filtered = activeCategory === 'Todas'
     ? photos
@@ -51,14 +60,14 @@ export default function Gallery() {
       </section>
 
       {/* Filter tabs */}
-      <section className="py-8 bg-white shadow-sm sticky top-16 md:top-20 z-30">
+      <section className="py-4 sm:py-6 bg-white/95 backdrop-blur-md border-b border-gray-100 shadow-sm sticky top-16 md:top-20 z-30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-wrap gap-2 justify-center">
+          <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto no-scrollbar gap-2 justify-start sm:justify-center pb-1 sm:pb-0">
             {categories.map(cat => (
               <button
                 key={cat}
                 onClick={() => setActiveCategory(cat)}
-                className={`px-5 py-2 rounded-full text-sm font-medium transition-all ${
+                className={`shrink-0 px-5 py-2 rounded-full text-sm font-medium transition-all ${
                   activeCategory === cat
                     ? 'bg-primary-700 text-white shadow-md'
                     : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
@@ -79,20 +88,21 @@ export default function Gallery() {
               <button
                 key={photo.id}
                 onClick={() => setLightbox(photo)}
-                className="group relative rounded-xl overflow-hidden shadow-md hover:shadow-xl transition-all duration-300 hover:scale-105 aspect-video"
+                className="group relative rounded-xl overflow-hidden shadow-md hover:shadow-xl transition-all duration-300 aspect-video text-left"
               >
                 <img
                   src={photo.thumb}
                   alt={photo.title}
-                  className="w-full h-full object-cover"
+                  loading="lazy"
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-300" />
                 <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
                   <ZoomIn className="w-8 h-8 text-white drop-shadow-lg" />
                 </div>
-                <div className="absolute bottom-0 left-0 right-0 p-3 translate-y-full group-hover:translate-y-0 transition-transform duration-300">
+                <div className="absolute bottom-0 left-0 right-0 p-3 translate-y-0 sm:translate-y-full sm:group-hover:translate-y-0 transition-transform duration-300">
                   <p className="text-white font-semibold text-sm">{photo.title}</p>
-                  <span className="text-xs text-white/70">{photo.cat}</span>
+                  <span className="text-xs text-white/75">{photo.cat}</span>
                 </div>
               </button>
             ))}
@@ -115,6 +125,7 @@ export default function Gallery() {
           <button
             className="absolute top-4 right-4 text-white hover:text-gray-300 transition-colors"
             onClick={() => setLightbox(null)}
+            aria-label="Cerrar imagen"
           >
             <X className="w-8 h-8" />
           </button>

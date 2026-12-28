@@ -1,15 +1,13 @@
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import {
-    ShoppingCart, Plus, Minus, X, CreditCard, CheckCircle,
+    ShoppingCart, Plus, Minus, CreditCard, CheckCircle,
     Shirt, BookOpen, ChevronRight, Tag, Package, ArrowLeft,
     ShieldCheck, Trash2, Lock, Shield, AlertCircle, Mail
 } from 'lucide-react'
 import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js'
-import { loadStripe } from '@stripe/stripe-js'
 import { STORE_PRODUCTS } from '../utils/storeData'
-import { API_URL, STRIPE_PK } from '../config'
-
-const stripePromise = STRIPE_PK ? loadStripe(STRIPE_PK) : null
+import { apiFetch } from '../utils/auth'
+import { stripePromise } from '../lib/stripe'
 
 /* ─── Stripe Checkout Form ─────────────────────────── */
 function StoreCheckoutForm({ total, items, studentId, onSuccess, onBack }) {
@@ -25,7 +23,6 @@ function StoreCheckoutForm({ total, items, studentId, onSuccess, onBack }) {
         setProcessing(true)
         setError(null)
 
-        // First, validate the Payment Element
         const { error: submitError } = await elements.submit()
         if (submitError) {
             setError(submitError.message)
@@ -44,30 +41,39 @@ function StoreCheckoutForm({ total, items, studentId, onSuccess, onBack }) {
         if (confirmError) {
             setError(confirmError.message)
             setProcessing(false)
-        } else if (paymentIntent && paymentIntent.status === 'succeeded') {
-            // Record the store order in our database
+            return
+        }
+
+        if (paymentIntent && paymentIntent.status === 'succeeded') {
             try {
-                await fetch(`${API_URL}/api/store/record-order`, {
+                const payloadItems = items.map(item => ({
+                    id: item.id,
+                    qty: item.qty,
+                    selectedSize: item.selectedSize || null,
+                }))
+                const res = await apiFetch('/api/store/record-order', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         studentId,
-                        items,
-                        totalCents: Math.round(total * 100),
-                        stripePaymentId: paymentIntent.id
-                    })
+                        items: payloadItems,
+                        stripePaymentId: paymentIntent.id,
+                    }),
                 })
+                if (!res.ok) {
+                    console.error('Failed to record store order:', res.status)
+                }
             } catch (err) {
-                // Not ideal, but the payment is done in Stripe. Webhook can sync it later.
                 console.error('Failed to record order:', err)
             }
             onSuccess(paymentIntent.id)
+        } else {
+            setError('El pago no pudo completarse. Intenta de nuevo.')
+            setProcessing(false)
         }
     }
 
     return (
         <div className="relative">
-            {/* Processing overlay — form stays mounted underneath */}
             {processing && (
                 <div className="absolute inset-0 z-10 bg-white/95 backdrop-blur-sm flex flex-col items-center justify-center rounded-xl py-12">
                     <div className="w-16 h-16 mx-auto mb-6 rounded-full flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #1e3166, #166534)' }}>
@@ -84,13 +90,10 @@ function StoreCheckoutForm({ total, items, studentId, onSuccess, onBack }) {
                 </div>
             )}
 
-            {/* Form — always mounted so PaymentElement stays in the DOM */}
             <form onSubmit={handleSubmit} className={`space-y-5 ${processing ? 'invisible' : ''}`}>
                 <PaymentElement
                     onReady={() => setElementReady(true)}
-                    options={{
-                        layout: 'tabs',
-                    }}
+                    options={{ layout: 'tabs' }}
                 />
 
                 {error && (
@@ -131,9 +134,15 @@ export default function SchoolStore({ nivel, studentName, studentId, cart, setCa
     const [paymentError, setPaymentError] = useState('')
     const [isStartingPayment, setIsStartingPayment] = useState(false)
     const [receiptEmail, setReceiptEmail] = useState('')
+    const idempotencyKeyRef = useRef(crypto.randomUUID())
 
     const products = STORE_PRODUCTS[nivel] || STORE_PRODUCTS.primaria
     const currentProducts = products[category] || []
+
+    // Regenerate idempotency key when cart contents change
+    useEffect(() => {
+        idempotencyKeyRef.current = crypto.randomUUID()
+    }, [cart])
 
     /* ── Cart helpers ── */
     const addToCart = (product, size) => {
@@ -175,6 +184,15 @@ export default function SchoolStore({ nivel, studentName, studentId, cart, setCa
     const cartCount = cartItems.reduce((sum, [, item]) => sum + item.qty, 0)
     const cartTotal = cartItems.reduce((sum, [, item]) => sum + item.price * item.qty, 0)
 
+    // If cart becomes empty while in checkout summary, return to store
+    useEffect(() => {
+        if (checkout && !orderDone && cartCount === 0) {
+            setCheckout(false)
+            setPaymentStep('summary')
+            setClientSecret(null)
+        }
+    }, [checkout, orderDone, cartCount])
+
     /* ── Start Stripe payment ── */
     const startPayment = async () => {
         if (isStartingPayment) return
@@ -189,10 +207,15 @@ export default function SchoolStore({ nivel, studentName, studentId, cart, setCa
                 selectedSize: item.selectedSize || null,
             }))
 
-            const res = await fetch(`${API_URL}/api/store/create-payment-intent`, {
+            const res = await apiFetch('/api/store/create-payment-intent', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ items, studentName, studentId: studentId || '', receiptEmail: receiptEmail.trim() || undefined }),
+                body: JSON.stringify({
+                    items,
+                    studentName,
+                    studentId: studentId || '',
+                    receiptEmail: receiptEmail.trim() || undefined,
+                    idempotencyKey: idempotencyKeyRef.current,
+                }),
             })
 
             if (!res.ok) {
@@ -211,6 +234,7 @@ export default function SchoolStore({ nivel, studentName, studentId, cart, setCa
     }
 
     const handlePaymentSuccess = () => {
+        idempotencyKeyRef.current = crypto.randomUUID()
         setOrderDone(true)
         setClientSecret(null)
         setPaymentStep('summary')
@@ -220,7 +244,6 @@ export default function SchoolStore({ nivel, studentName, studentId, cart, setCa
     if (orderDone) {
         return (
             <div className="text-center py-12">
-                <style>{`@keyframes popIn{0%{transform:scale(0);opacity:0}60%{transform:scale(1.2)}100%{transform:scale(1);opacity:1}}`}</style>
                 <div className="w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg"
                     style={{ background: 'linear-gradient(135deg, #166534 0%, #22a84a 100%)', animation: 'popIn 0.5s ease-out' }}>
                     <CheckCircle className="w-10 h-10 text-white" />
@@ -246,7 +269,6 @@ export default function SchoolStore({ nivel, studentName, studentId, cart, setCa
 
     /* ── Checkout view ── */
     if (checkout) {
-        // Show Stripe payment form
         if (paymentStep === 'stripe' && clientSecret && stripePromise) {
             return (
                 <div className="space-y-6">
@@ -286,7 +308,6 @@ export default function SchoolStore({ nivel, studentName, studentId, cart, setCa
             )
         }
 
-        // Show order summary
         return (
             <div className="space-y-6">
                 <button onClick={() => setCheckout(false)} className="flex items-center gap-2 text-sm text-gray-400 hover:text-[#1e3166] transition-colors font-medium">
@@ -294,7 +315,6 @@ export default function SchoolStore({ nivel, studentName, studentId, cart, setCa
                 </button>
 
                 <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-                    {/* Header */}
                     <div className="p-6" style={{ background: 'linear-gradient(135deg, #1e3166 0%, #243d80 60%, #1a5a2f 100%)' }}>
                         <div className="flex items-center gap-3">
                             <div className="w-12 h-12 rounded-xl bg-white/10 backdrop-blur-sm flex items-center justify-center border border-white/20">
@@ -308,24 +328,48 @@ export default function SchoolStore({ nivel, studentName, studentId, cart, setCa
                     </div>
 
                     <div className="p-6 space-y-4">
-                        {/* Items */}
                         <div className="divide-y divide-gray-50">
                             {cartItems.map(([key, item]) => (
-                                <div key={key} className="flex items-center gap-4 py-3">
+                                <div key={key} className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 sm:gap-3 py-3">
                                     <span className="text-2xl shrink-0">{item.image}</span>
-                                    <div className="flex-1 min-w-0">
+                                    <div className="flex-1 min-w-[140px]">
                                         <p className="font-semibold text-gray-900 text-sm">{item.name}</p>
                                         {item.selectedSize && (
                                             <span className="text-xs text-gray-400">Talla: {item.selectedSize}</span>
                                         )}
                                     </div>
-                                    <span className="text-xs text-gray-400 whitespace-nowrap">×{item.qty}</span>
-                                    <span className="font-bold text-[#1e3166] text-sm whitespace-nowrap">${(item.price * item.qty).toLocaleString()}</span>
+                                    <div className="flex items-center gap-1.5">
+                                        <button
+                                            type="button"
+                                            onClick={() => updateQty(key, -1)}
+                                            className="p-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-600 transition-colors"
+                                            aria-label="Disminuir cantidad"
+                                        >
+                                            <Minus className="w-3.5 h-3.5" />
+                                        </button>
+                                        <span className="text-xs font-semibold text-gray-700 w-6 text-center">{item.qty}</span>
+                                        <button
+                                            type="button"
+                                            onClick={() => updateQty(key, 1)}
+                                            className="p-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-600 transition-colors"
+                                            aria-label="Aumentar cantidad"
+                                        >
+                                            <Plus className="w-3.5 h-3.5" />
+                                        </button>
+                                    </div>
+                                    <span className="font-bold text-[#1e3166] text-sm whitespace-nowrap w-auto sm:w-20 text-right">${(item.price * item.qty).toLocaleString()}</span>
+                                    <button
+                                        type="button"
+                                        onClick={() => removeItem(key)}
+                                        className="p-1.5 text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                                        title="Eliminar artículo"
+                                    >
+                                        <Trash2 className="w-4 h-4" />
+                                    </button>
                                 </div>
                             ))}
                         </div>
 
-                        {/* Totals */}
                         <div className="bg-gray-50 rounded-xl p-4 space-y-2">
                             <div className="flex justify-between text-sm">
                                 <span className="text-gray-400">Subtotal ({cartCount} artículos)</span>
@@ -338,7 +382,6 @@ export default function SchoolStore({ nivel, studentName, studentId, cart, setCa
                             </div>
                         </div>
 
-                        {/* Email para recibo */}
                         <div>
                             <label className="block text-xs font-bold text-gray-500 uppercase tracking-widest mb-2">
                                 📧 Correo para recibo (opcional)
@@ -362,7 +405,6 @@ export default function SchoolStore({ nivel, studentName, studentId, cart, setCa
                             </div>
                         )}
 
-                        {/* Actions */}
                         <button
                             onClick={startPayment}
                             disabled={isStartingPayment}
@@ -399,8 +441,6 @@ export default function SchoolStore({ nivel, studentName, studentId, cart, setCa
     /* ── Store view ── */
     return (
         <div className="space-y-6">
-
-            {/* Category tabs */}
             <div className="flex gap-1 bg-white rounded-xl p-1 shadow-sm border border-gray-100">
                 {[
                     { id: 'uniformes', label: 'Uniformes', icon: Shirt },
@@ -416,37 +456,41 @@ export default function SchoolStore({ nivel, studentName, studentId, cart, setCa
                 ))}
             </div>
 
-            {/* Product grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {currentProducts.map(product => (
-                    <ProductCard key={product.id} product={product} cart={cart} onAdd={addToCart} />
+                    <ProductCard
+                        key={product.id}
+                        product={product}
+                        cart={cart}
+                        onAdd={addToCart}
+                        onUpdateQty={updateQty}
+                    />
                 ))}
             </div>
 
-            {/* Floating cart bar */}
             {cartCount > 0 && (
                 <div className="sticky bottom-4 z-30">
-                    <div className="bg-white rounded-2xl shadow-[0_10px_40px_rgba(0,0,0,0.15)] border border-gray-100 p-4 flex items-center gap-4">
-                        <div className="relative">
-                            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#1e3166] to-[#166534] flex items-center justify-center shadow-md">
+                    <div className="bg-white rounded-2xl shadow-[0_10px_40px_rgba(0,0,0,0.15)] border border-gray-100 p-3 sm:p-4 flex items-center gap-2.5 sm:gap-4">
+                        <div className="relative shrink-0">
+                            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br from-[#1e3166] to-[#166534] flex items-center justify-center shadow-md">
                                 <ShoppingCart className="w-5 h-5 text-white" />
                             </div>
                             <span className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-red-500 rounded-full text-[10px] font-bold text-white flex items-center justify-center">{cartCount}</span>
                         </div>
                         <div className="flex-1 min-w-0">
-                            <p className="font-bold text-gray-900 text-sm">{cartCount} artículo{cartCount !== 1 ? 's' : ''}</p>
-                            <p className="text-xs text-gray-400">{Object.keys(cart).length} producto{Object.keys(cart).length !== 1 ? 's' : ''} diferentes</p>
+                            <p className="font-bold text-gray-900 text-sm truncate">{cartCount} artículo{cartCount !== 1 ? 's' : ''}</p>
+                            <p className="hidden sm:block text-xs text-gray-400">{Object.keys(cart).length} producto{Object.keys(cart).length !== 1 ? 's' : ''} diferentes</p>
                         </div>
-                        <div className="text-right mr-2">
-                            <p className="text-xs text-gray-400">Total</p>
-                            <p className="font-extrabold text-[#166534] text-lg">${cartTotal.toLocaleString()}</p>
+                        <div className="text-right mr-1 sm:mr-2 shrink-0">
+                            <p className="text-[10px] sm:text-xs text-gray-400">Total</p>
+                            <p className="font-extrabold text-[#166534] text-base sm:text-lg">${cartTotal.toLocaleString()}</p>
                         </div>
-                        <button onClick={clearCart} className="p-2 text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors" title="Vaciar carrito">
+                        <button onClick={clearCart} className="p-2 text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0" title="Vaciar carrito">
                             <Trash2 className="w-4 h-4" />
                         </button>
                         <button
                             onClick={() => setCheckout(true)}
-                            className="py-3 px-5 rounded-xl text-white font-bold text-sm shadow-lg hover:shadow-xl transform hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center gap-2 whitespace-nowrap"
+                            className="py-2.5 px-4 sm:py-3 sm:px-5 rounded-xl text-white font-bold text-sm shadow-lg hover:shadow-xl transform hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0"
                             style={{ background: 'linear-gradient(135deg, #166534 0%, #22a84a 100%)' }}
                         >
                             Pagar
@@ -460,14 +504,13 @@ export default function SchoolStore({ nivel, studentName, studentId, cart, setCa
 }
 
 /* ─── Product Card ────────────────────────────────────── */
-function ProductCard({ product, cart, onAdd }) {
+function ProductCard({ product, cart, onAdd, onUpdateQty }) {
     const [selectedSize, setSelectedSize] = useState(product.sizes ? product.sizes[0] : null)
     const cartKey = selectedSize ? `${product.id}-${selectedSize}` : product.id
     const inCart = cart[cartKey]
 
     return (
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 group">
-            {/* Product header */}
             <div className="p-5">
                 <div className="flex items-start gap-4">
                     <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-gray-50 to-gray-100 flex items-center justify-center text-3xl shrink-0 group-hover:scale-110 transition-transform duration-300">
@@ -482,7 +525,6 @@ function ProductCard({ product, cart, onAdd }) {
                     </div>
                 </div>
 
-                {/* Size selector */}
                 {product.sizes && (
                     <div className="mt-3">
                         <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Talla</p>
@@ -501,7 +543,6 @@ function ProductCard({ product, cart, onAdd }) {
                 )}
             </div>
 
-            {/* Price + action bar */}
             <div className="px-5 py-3.5 bg-gradient-to-r from-gray-50 to-white border-t border-gray-100 flex items-center justify-between">
                 <div>
                     <div className="flex items-center gap-1">
@@ -512,13 +553,21 @@ function ProductCard({ product, cart, onAdd }) {
                 </div>
 
                 {inCart ? (
-                    <div className="flex items-center gap-1">
-                        <span className="text-xs text-green-600 font-semibold bg-green-50 px-2 py-1 rounded-lg flex items-center gap-1">
-                            <CheckCircle className="w-3 h-3" /> ×{inCart.qty}
+                    <div className="flex items-center gap-1.5">
+                        <button
+                            onClick={() => onUpdateQty(cartKey, -1)}
+                            className="p-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors"
+                            aria-label="Disminuir cantidad"
+                        >
+                            <Minus className="w-4 h-4" />
+                        </button>
+                        <span className="text-xs text-green-700 font-bold bg-green-50 px-2.5 py-1.5 rounded-lg min-w-[2.25rem] text-center">
+                            {inCart.qty}
                         </span>
                         <button
                             onClick={() => onAdd(product, selectedSize)}
                             className="p-2 bg-[#166534] hover:bg-[#15742f] text-white rounded-lg transition-colors shadow-sm"
+                            aria-label="Aumentar cantidad"
                         >
                             <Plus className="w-4 h-4" />
                         </button>

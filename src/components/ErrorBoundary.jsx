@@ -36,7 +36,7 @@ export default class ErrorBoundary extends Component {
                             <RefreshCw className="w-4 h-4" />
                             Recargar página
                         </button>
-                        {process.env.NODE_ENV === 'development' && this.state.error && (
+                        {import.meta.env.DEV && this.state.error && (
                             <details className="mt-6 text-left">
                                 <summary className="text-xs font-bold text-gray-400 uppercase tracking-widest cursor-pointer">
                                     Detalles del error

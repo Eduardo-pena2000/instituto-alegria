@@ -7,6 +7,7 @@
  * This script detects plain-text PINs (short strings not starting with '$2')
  * and hashes them in place. Already-hashed PINs are skipped.
  */
+import '../lib/env.js'
 import { PrismaClient } from '@prisma/client'
 import bcrypt from 'bcryptjs'
 

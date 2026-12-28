@@ -146,12 +146,12 @@ export default function Levels() {
             <div
               key={lvl.id}
               id={lvl.id}
-              className={`grid grid-cols-1 lg:grid-cols-2 gap-12 items-center ${i % 2 === 1 ? 'lg:flex-row-reverse' : ''}`}
+              className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center"
             >
               {/* Image side */}
               <div className={i % 2 === 1 ? 'lg:order-2' : ''}>
                 <div className="relative rounded-2xl overflow-hidden shadow-2xl">
-                  <img src={lvl.img} alt={lvl.title} className="w-full h-80 object-cover" />
+                  <img src={lvl.img} alt={lvl.title} loading="lazy" className="w-full h-80 object-cover" />
                   <div className={`absolute inset-0 bg-gradient-to-t ${lvl.color} opacity-30`} />
                   <div className="absolute top-4 left-4">
                     <span className={`${lvl.bgLight} ${lvl.textColor} font-bold text-sm px-3 py-1.5 rounded-full border ${lvl.border}`}>
@@ -217,7 +217,7 @@ export default function Levels() {
                   </div>
                 </div>
 
-                <div className="flex gap-3">
+                <div className="flex flex-wrap gap-3">
                   <Link to="/admisiones" className="btn-primary text-sm py-2.5 px-5">
                     Inscribirse
                   </Link>
@@ -245,7 +245,7 @@ export default function Levels() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {extras.map(({ icon: Icon, label, desc }) => (
-              <div key={label} className="card p-6 text-center hover:scale-105 transition-transform">
+              <div key={label} className="card p-6 text-center hover:-translate-y-1 transition-all duration-300">
                 <div className="w-14 h-14 bg-primary-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
                   <Icon className="w-7 h-7 text-primary-700" />
                 </div>
