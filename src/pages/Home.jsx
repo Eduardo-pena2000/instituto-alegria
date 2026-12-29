@@ -1,17 +1,9 @@
 import { Link } from 'react-router-dom'
 import SEO from '../components/SEO'
 import {
-  GraduationCap, Users, Award, BookOpen, Star,
-  ChevronRight, Phone, ArrowRight,
+  Users, ChevronRight, Phone, ArrowRight,
   CheckCircle, Heart, Target, Sparkles
 } from 'lucide-react'
-
-const stats = [
-  { icon: GraduationCap, value: '20+', label: 'Años de experiencia' },
-  { icon: Users, value: '600+', label: 'Alumnos activos' },
-  { icon: Award, value: '98%', label: 'Índice de aprobación' },
-  { icon: BookOpen, value: '3', label: 'Niveles educativos' },
-]
 
 const levels = [
   {
@@ -40,27 +32,6 @@ const levels = [
     color: 'from-green-500 to-emerald-600',
     bg: 'bg-green-50',
     border: 'border-green-200',
-  },
-]
-
-const testimonials = [
-  {
-    name: 'María González',
-    role: 'Madre de familia',
-    text: 'El Instituto Alegría ha sido la mejor decisión para mis hijos. Los maestros son dedicados y el ambiente es muy positivo.',
-    rating: 5,
-  },
-  {
-    name: 'Carlos Ramírez',
-    role: 'Padre de familia',
-    text: 'Mis hijos han crecido mucho académica y personalmente. El nivel de enseñanza es excelente y la comunicación con los padres es constante.',
-    rating: 5,
-  },
-  {
-    name: 'Ana Martínez',
-    role: 'Exalumna',
-    text: 'Guardo los mejores recuerdos de mi tiempo en el Instituto. Me formaron no solo académicamente sino también como persona.',
-    rating: 5,
   },
 ]
 
@@ -148,26 +119,6 @@ export default function Home() {
           </div>
         </div>
 
-        {/* Fade hacia la barra de stats */}
-        <div className="absolute bottom-0 left-0 right-0 h-16 bg-gradient-to-t from-[#1e3166] to-transparent" />
-      </section>
-
-      {/* ── Stats ────────────────────────────────── */}
-      <section className="relative py-12 overflow-hidden" style={{ background: 'linear-gradient(90deg, #1e3166 0%, #162248 50%, #0f3020 100%)' }}>
-        <div className="absolute inset-0 opacity-[0.04]" style={{ backgroundImage: 'radial-gradient(circle, #ffffff 1.5px, transparent 1.5px)', backgroundSize: '28px 28px' }} />
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
-            {stats.map(({ icon: Icon, value, label }) => (
-              <div key={label} className="text-center">
-                <div className="w-12 h-12 bg-[#166534]/30 border border-[#166534]/40 rounded-2xl flex items-center justify-center mx-auto mb-3">
-                  <Icon className="w-6 h-6 text-white" />
-                </div>
-                <div className="text-3xl font-extrabold text-white">{value}</div>
-                <div className="text-blue-200/70 text-sm mt-1">{label}</div>
-              </div>
-            ))}
-          </div>
-        </div>
       </section>
 
       {/* ── Niveles ──────────────────────────────── */}
@@ -283,34 +234,6 @@ export default function Home() {
                 <p className="text-xs text-green-100">Clave oficial certificada</p>
               </div>
             </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Testimonials ─────────────────────────── */}
-      <section className="py-20 bg-primary-900">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-14">
-            <h2 className="text-3xl md:text-4xl font-extrabold text-white mb-4">Lo que dicen las familias</h2>
-            <p className="text-primary-200 max-w-xl mx-auto">
-              La confianza de nuestras familias es nuestra mayor motivación.
-            </p>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {testimonials.map((t) => (
-              <div key={t.name} className="bg-white/10 backdrop-blur rounded-2xl p-6 border border-white/10">
-                <div className="flex mb-4">
-                  {[...Array(t.rating)].map((_, i) => (
-                    <Star key={i} className="w-4 h-4 fill-gold-400 text-gold-400" />
-                  ))}
-                </div>
-                <p className="text-blue-100 text-sm leading-relaxed mb-4">"{t.text}"</p>
-                <div>
-                  <p className="font-semibold text-white">{t.name}</p>
-                  <p className="text-blue-300 text-xs">{t.role}</p>
-                </div>
-              </div>
-            ))}
           </div>
         </div>
       </section>
