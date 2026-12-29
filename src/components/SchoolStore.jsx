@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import {
     ShoppingCart, Plus, Minus, CreditCard, CheckCircle,
-    Shirt, BookOpen, ChevronRight, Tag, Package, ArrowLeft,
+    BookOpen, ChevronRight, Tag, Package, ArrowLeft,
     ShieldCheck, Trash2, Lock, Shield, AlertCircle, Mail
 } from 'lucide-react'
 import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js'
@@ -126,7 +126,6 @@ function StoreCheckoutForm({ total, items, studentId, onSuccess, onBack }) {
 
 /* ─── Tienda Escolar ──────────────────────────────────── */
 export default function SchoolStore({ nivel, studentName, studentId, cart, setCart }) {
-    const [category, setCategory] = useState('uniformes')
     const [checkout, setCheckout] = useState(false)
     const [orderDone, setOrderDone] = useState(false)
     const [clientSecret, setClientSecret] = useState(null)
@@ -137,7 +136,7 @@ export default function SchoolStore({ nivel, studentName, studentId, cart, setCa
     const idempotencyKeyRef = useRef(crypto.randomUUID())
 
     const products = STORE_PRODUCTS[nivel] || STORE_PRODUCTS.primaria
-    const currentProducts = products[category] || []
+    const currentProducts = products.libros || []
 
     // Regenerate idempotency key when cart contents change
     useEffect(() => {
@@ -441,19 +440,14 @@ export default function SchoolStore({ nivel, studentName, studentId, cart, setCa
     /* ── Store view ── */
     return (
         <div className="space-y-6">
-            <div className="flex gap-1 bg-white rounded-xl p-1 shadow-sm border border-gray-100">
-                {[
-                    { id: 'uniformes', label: 'Uniformes', icon: Shirt },
-                    { id: 'libros', label: 'Libros y Materiales', icon: BookOpen },
-                ].map(({ id, label, icon: Icon }) => (
-                    <button key={id} onClick={() => setCategory(id)}
-                        className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-semibold transition-all ${category === id
-                            ? 'bg-[#1e3166] text-white shadow-md'
-                            : 'text-gray-400 hover:text-gray-600 hover:bg-gray-50'
-                            }`}>
-                        <Icon className="w-4 h-4" /> {label}
-                    </button>
-                ))}
+            <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100 flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-lg bg-[#1e3166] text-white flex items-center justify-center shrink-0">
+                    <BookOpen className="w-4 h-4" />
+                </div>
+                <div>
+                    <h3 className="text-sm font-bold text-gray-900">Libros y Materiales</h3>
+                    <p className="text-xs text-gray-400">Artículos disponibles para entrega en la escuela</p>
+                </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

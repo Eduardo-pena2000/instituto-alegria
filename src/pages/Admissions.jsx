@@ -128,7 +128,7 @@ export default function Admissions() {
           name: formData.parentName,
           email: formData.email,
           phone: formData.phone,
-          subject: `Admisión - ${formData.level} - ${formData.childName}`,
+          subject: `Admisión - ${formData.level} - ${formData.childName}`.slice(0, 100),
           message: formData.message || `Solicitud de admisión para ${formData.childName}`,
         }),
       })
@@ -243,8 +243,7 @@ export default function Admissions() {
                 <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Cuota Anual Padres</span><span className="font-bold text-gray-900 shrink-0">$1,000.00</span></div>
                 <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Mat. Didáctico Anual</span><span className="font-bold text-gray-900 shrink-0">$2,000.00</span></div>
                 <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Libros</span><span className="font-bold text-gray-900 shrink-0">$4,950.00</span></div>
-                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Libretas</span><span className="font-bold text-gray-900 shrink-0">$850.00</span></div>
-                <div className="flex justify-between gap-3 pb-2"><span className="text-gray-600">Uniformes (pieza desde)</span><span className="font-bold text-gray-900 shrink-0">$500.00</span></div>
+                <div className="flex justify-between gap-3 pb-2"><span className="text-gray-600">Libretas</span><span className="font-bold text-gray-900 shrink-0">$850.00</span></div>
               </div>
             </div>
 
@@ -257,8 +256,7 @@ export default function Admissions() {
                 <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Cuota Anual Padres</span><span className="font-bold text-gray-900 shrink-0">$1,000.00</span></div>
                 <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Mat. Didáctico Anual</span><span className="font-bold text-gray-900 shrink-0">$2,000.00</span></div>
                 <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Libros</span><span className="font-bold text-gray-900 shrink-0">$5,950.00</span></div>
-                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Libretas</span><span className="font-bold text-gray-900 shrink-0">$850.00</span></div>
-                <div className="flex justify-between gap-3 pb-2"><span className="text-gray-600">Uniformes (pieza desde)</span><span className="font-bold text-gray-900 shrink-0">$500.00</span></div>
+                <div className="flex justify-between gap-3 pb-2"><span className="text-gray-600">Libretas</span><span className="font-bold text-gray-900 shrink-0">$850.00</span></div>
               </div>
             </div>
 
@@ -272,8 +270,7 @@ export default function Admissions() {
                 <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Mat. Didáctico Anual</span><span className="font-bold text-gray-900 shrink-0">$2,000.00</span></div>
                 <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Libros 1° Sec</span><span className="font-bold text-gray-900 shrink-0">$6,900.00</span></div>
                 <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Libros 2° y 3° Sec</span><span className="font-bold text-gray-900 shrink-0">$6,400.00</span></div>
-                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Libretas</span><span className="font-bold text-gray-900 shrink-0">$850.00</span></div>
-                <div className="flex justify-between gap-3 pb-2"><span className="text-gray-600">Uniformes (pieza desde)</span><span className="font-bold text-gray-900 shrink-0">$500.00</span></div>
+                <div className="flex justify-between gap-3 pb-2"><span className="text-gray-600">Libretas</span><span className="font-bold text-gray-900 shrink-0">$850.00</span></div>
               </div>
             </div>
           </div>

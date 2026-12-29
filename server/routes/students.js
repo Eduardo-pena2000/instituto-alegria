@@ -8,28 +8,55 @@ import { logAudit } from '../lib/audit.js'
 
 const router = Router()
 
-const StudentSchema = z.object({
-  matricula: z.string().trim().min(1).max(20),
-  nombre: z.string().trim().min(1).max(100),
-  apellido: z.string().trim().min(1).max(100),
+export const StudentSchema = z.object({
+  matricula: z.string().trim().min(1, 'La matrícula es requerida').max(20),
+  nombre: z.string().trim().min(1, 'El nombre es requerido').max(100),
+  apellido: z.string().trim().min(1, 'Los apellidos son requeridos').max(100),
   nivel: z.enum(['preescolar', 'primaria', 'secundaria', 'egresado']),
-  grado: z.string().trim().min(1).max(20),
-  grupo: z.string().trim().min(1).max(5),
-  fechaNacimiento: z.string().trim().min(1),
-  curp: z.string().trim().length(18).transform(v => v.toUpperCase()),
-  nombrePadre: z.string().trim().max(100).optional().default(''),
-  nombreMadre: z.string().trim().max(100).optional().default(''),
-  telefono: z.string().trim().min(1).max(30),
-  email: z.string().trim().email().max(100),
-  direccion: z.string().trim().min(1).max(300),
-  fechaInscripcion: z.string().trim().min(1),
+  grado: z.string().trim().min(1, 'El grado es requerido').max(20),
+  grupo: z.string().trim().min(1, 'El grupo es requerido').max(5),
+  fechaNacimiento: z.string().trim().min(1, 'La fecha de nacimiento es requerida'),
+  curp: z.string().trim().length(18, 'La CURP debe tener exactamente 18 caracteres').transform(v => v.toUpperCase()),
+  nombrePadre: z.string().trim().max(100).optional().nullable().transform(v => v ?? ''),
+  nombreMadre: z.string().trim().max(100).optional().nullable().transform(v => v ?? ''),
+  telefono: z.string().trim().min(1, 'El teléfono es requerido').max(30),
+  email: z.string().trim().email('Correo electrónico inválido').max(100),
+  direccion: z.string().trim().min(1, 'La dirección es requerida').max(300),
+  fechaInscripcion: z.string().trim().min(1, 'La fecha de inscripción es requerida'),
   ultimoPago: z.string().trim().optional().nullable().transform(v => v || null),
-  pin: z.string().length(4).optional().default('1234'),
+  pin: z.string().trim().length(4, 'El PIN debe tener 4 dígitos').optional().or(z.literal('')).transform(v => v || '1234'),
 })
 
-const StudentUpdateSchema = StudentSchema.partial().extend({
-  pin: z.string().length(4).optional().or(z.literal('')).transform(v => v || undefined),
+export const StudentUpdateSchema = StudentSchema.partial().extend({
+  pin: z.string().trim().length(4, 'El PIN debe tener 4 dígitos').optional().or(z.literal('')).transform(v => v || undefined),
 })
+
+const FIELD_LABELS = {
+  matricula: 'Matrícula',
+  nombre: 'Nombre',
+  apellido: 'Apellidos',
+  nivel: 'Nivel',
+  grado: 'Grado',
+  grupo: 'Grupo',
+  fechaNacimiento: 'Fecha de nacimiento',
+  curp: 'CURP',
+  nombrePadre: 'Nombre del padre',
+  nombreMadre: 'Nombre de la madre',
+  telefono: 'Teléfono',
+  email: 'Correo electrónico',
+  direccion: 'Dirección',
+  fechaInscripcion: 'Fecha de inscripción',
+  ultimoPago: 'Último pago',
+  pin: 'PIN',
+}
+
+export function formatZodError(error) {
+  const issue = error.issues?.[0]
+  if (!issue) return 'Datos inválidos'
+  const fieldKey = issue.path?.[0]
+  const label = FIELD_LABELS[fieldKey] || fieldKey
+  return label ? `${label}: ${issue.message}` : issue.message
+}
 
 // GET /api/students — admin only, returns full PII (never PIN hash)
 router.get('/', authenticateAdmin, async (req, res) => {
@@ -69,7 +96,7 @@ router.post('/', authenticateAdmin, async (req, res) => {
   try {
     const parsed = StudentSchema.safeParse(req.body)
     if (!parsed.success) {
-      return res.status(400).json({ error: 'Datos inválidos', details: parsed.error.flatten() })
+      return res.status(400).json({ error: formatZodError(parsed.error), details: parsed.error.flatten() })
     }
 
     const data = { ...parsed.data }
@@ -100,7 +127,7 @@ router.put('/:id', authenticateAdmin, async (req, res) => {
   try {
     const parsed = StudentUpdateSchema.safeParse(req.body)
     if (!parsed.success) {
-      return res.status(400).json({ error: 'Datos inválidos', details: parsed.error.flatten() })
+      return res.status(400).json({ error: formatZodError(parsed.error), details: parsed.error.flatten() })
     }
 
     const data = { ...parsed.data }

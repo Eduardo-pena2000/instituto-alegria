@@ -23,7 +23,7 @@ router.get('/', authenticateAdmin, async (req, res) => {
   try {
     const payments = await prisma.payment.findMany({
       orderBy: { createdAt: 'desc' },
-      take: 200,
+      take: 500,
     })
     res.json(payments)
   } catch (err) {
@@ -51,6 +51,7 @@ router.get('/student/:studentId', authenticateAny, async (req, res) => {
     const normalizedPayments = payments.map(p => ({
       ...p,
       type: 'tuition',
+      method: p.stripePaymentId ? 'online' : 'manual',
       title: 'Pago de Colegiatura',
       displayAmount: p.amount,
       createdAtStr: p.createdAt.toISOString(),

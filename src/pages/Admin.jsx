@@ -13,12 +13,29 @@ import { getCurrentTuition, NIVEL_LABELS, NIVEL_COLORS } from '../utils/constant
 
 /* ─── Local Constants & Helpers ───────────────────────── */
 
-const EMPTY_FORM = {
-  matricula: '', nombre: '', apellido: '', nivel: 'primaria', grado: '', grupo: 'A',
-  fechaNacimiento: '', curp: '', nombrePadre: '', nombreMadre: '',
-  telefono: '', email: '', direccion: '', pin: '1234',
-  fechaInscripcion: new Date().toISOString().split('T')[0],
-  ultimoPago: new Date().toISOString().split('T')[0],
+function localISODate() {
+  const d = new Date()
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+const GRADES_BY_LEVEL = {
+  preescolar: ['Maternal', 'Kínder 1', 'Kínder 2', 'Kínder 3'],
+  primaria: ['1°', '2°', '3°', '4°', '5°', '6°'],
+  secundaria: ['1°', '2°', '3°'],
+  egresado: ['egresado'],
+}
+
+function createEmptyForm() {
+  return {
+    matricula: '', nombre: '', apellido: '', nivel: 'primaria', grado: '1°', grupo: 'A',
+    fechaNacimiento: '', curp: '', nombrePadre: '', nombreMadre: '',
+    telefono: '', email: '', direccion: '', pin: '1234',
+    fechaInscripcion: localISODate(),
+    ultimoPago: '',
+  }
 }
 
 const EDITABLE_STUDENT_FIELDS = [
@@ -225,15 +242,19 @@ function Section({ title, value }) {
 }
 
 /* ─── Field Component ─────────────────────────────────────────── */
-const Field = ({ label, name, type = 'text', placeholder, required, maxLength, uppercase, form, set }) => (
+const Field = ({ label, name, type = 'text', placeholder, required, minLength, maxLength, uppercase, hint, form, set }) => (
   <div>
-    <label className="block text-xs font-medium text-gray-600 mb-1">{label}{required && ' *'}</label>
+    <div className="flex items-center justify-between mb-1">
+      <label className="block text-xs font-medium text-gray-600">{label}{required && ' *'}</label>
+      {hint && <span className="text-[11px] text-gray-400 font-mono">{hint}</span>}
+    </div>
     <input
       type={type}
       value={form[name] || ''}
       onChange={e => set(name, uppercase ? e.target.value.toUpperCase() : e.target.value)}
       placeholder={placeholder}
       required={required}
+      minLength={minLength}
       maxLength={maxLength}
       className="input-field text-sm"
     />
@@ -242,13 +263,49 @@ const Field = ({ label, name, type = 'text', placeholder, required, maxLength, u
 
 function StudentModal({ student, onSave, onClose }) {
   const isEditing = Boolean(student)
-  const [form, setForm] = useState(
-    student ? { ...student, pin: '' } : { ...EMPTY_FORM }
+  const [form, setForm] = useState(() =>
+    student
+      ? {
+          ...student,
+          nombrePadre: student.nombrePadre || '',
+          nombreMadre: student.nombreMadre || '',
+          ultimoPago: student.ultimoPago || '',
+          pin: '',
+        }
+      : createEmptyForm()
   )
-  const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
+  const [saving, setSaving] = useState(false)
+  const [formError, setFormError] = useState('')
 
-  const handleSubmit = e => {
+  const set = (k, v) => {
+    setFormError('')
+    setForm(f => ({ ...f, [k]: v }))
+  }
+
+  const handleNivelChange = (newNivel) => {
+    setFormError('')
+    const validGrades = GRADES_BY_LEVEL[newNivel] || ['1°']
+    setForm(f => ({
+      ...f,
+      nivel: newNivel,
+      grado: validGrades.includes(f.grado) ? f.grado : validGrades[0],
+    }))
+  }
+
+  const gradeOptions = useMemo(() => {
+    const base = GRADES_BY_LEVEL[form.nivel] || GRADES_BY_LEVEL.primaria
+    if (form.grado && !base.includes(form.grado)) {
+      return [form.grado, ...base]
+    }
+    return base
+  }, [form.nivel, form.grado])
+
+  const handleSubmit = async (e) => {
     e.preventDefault()
+    if (saving) return
+    setSaving(true)
+    setFormError('')
+
     const payload = {}
     for (const key of EDITABLE_STUDENT_FIELDS) {
       if (form[key] !== undefined) payload[key] = form[key]
@@ -259,7 +316,12 @@ function StudentModal({ student, onSave, onClose }) {
     if (isEditing) {
       payload.id = student.id
     }
-    onSave(payload)
+
+    const result = await onSave(payload)
+    if (result && !result.ok) {
+      setFormError(result.error || 'Error al guardar alumno')
+      setSaving(false)
+    }
   }
 
   return (
@@ -285,7 +347,7 @@ function StudentModal({ student, onSave, onClose }) {
               <Field form={form} set={set} label="Apellidos" name="apellido" required placeholder="Apellido paterno y materno" />
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">Nivel *</label>
-                <select value={form.nivel} onChange={e => set('nivel', e.target.value)} className="input-field text-sm" required>
+                <select value={form.nivel} onChange={e => handleNivelChange(e.target.value)} className="input-field text-sm" required>
                   <option value="preescolar">Preescolar</option>
                   <option value="primaria">Primaria</option>
                   <option value="secundaria">Secundaria</option>
@@ -293,7 +355,12 @@ function StudentModal({ student, onSave, onClose }) {
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <Field form={form} set={set} label="Grado" name="grado" placeholder="1°, 2°..." required />
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Grado *</label>
+                  <select value={form.grado} onChange={e => set('grado', e.target.value)} className="input-field text-sm" required>
+                    {gradeOptions.map(g => <option key={g} value={g}>{g}</option>)}
+                  </select>
+                </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-600 mb-1">Grupo</label>
                   <select value={form.grupo} onChange={e => set('grupo', e.target.value)} className="input-field text-sm">
@@ -302,7 +369,18 @@ function StudentModal({ student, onSave, onClose }) {
                 </div>
               </div>
               <Field form={form} set={set} label="Fecha de nacimiento" name="fechaNacimiento" type="date" required />
-              <Field form={form} set={set} label="CURP" name="curp" placeholder="CURP (18 caracteres)" required maxLength={18} uppercase />
+              <Field
+                form={form}
+                set={set}
+                label="CURP"
+                name="curp"
+                placeholder="CURP (18 caracteres)"
+                required
+                minLength={18}
+                maxLength={18}
+                uppercase
+                hint={`${(form.curp || '').length}/18`}
+              />
             </div>
           </div>
 
@@ -321,8 +399,8 @@ function StudentModal({ student, onSave, onClose }) {
                 set={set}
                 label="PIN de Acceso (Portal)"
                 name="pin"
-                placeholder={isEditing ? 'Dejar vacío para no cambiar' : '1234'}
-                required={!isEditing}
+                placeholder={isEditing ? 'Dejar vacío para no cambiar' : '1234 (opcional)'}
+                minLength={4}
                 maxLength={4}
               />
             </div>
@@ -336,11 +414,18 @@ function StudentModal({ student, onSave, onClose }) {
             </div>
           </div>
 
+          {formError && (
+            <div className="flex items-center gap-2 p-3.5 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{formError}</span>
+            </div>
+          )}
+
           <div className="flex gap-3 pt-2">
-            <button type="submit" className="btn-primary flex-1">
-              {isEditing ? 'Guardar cambios' : 'Agregar alumno'}
+            <button type="submit" disabled={saving} className="btn-primary flex-1 disabled:opacity-50">
+              {saving ? 'Guardando...' : isEditing ? 'Guardar cambios' : 'Agregar alumno'}
             </button>
-            <button type="button" onClick={onClose} className="btn-outline px-6">Cancelar</button>
+            <button type="button" onClick={onClose} disabled={saving} className="btn-outline px-6 disabled:opacity-50">Cancelar</button>
           </div>
         </form>
       </div>
@@ -351,9 +436,32 @@ function StudentModal({ student, onSave, onClose }) {
 /* ─── Modal detalle ─────────────────────────────────────────── */
 function DetailModal({ student, onClose, onEdit, onPay }) {
   const status = getTuitionStatus(student.ultimoPago)
+  const [history, setHistory] = useState([])
+  const [reminders, setReminders] = useState([])
+  const [loadingExtra, setLoadingExtra] = useState(true)
+
+  useEffect(() => {
+    let active = true
+    setLoadingExtra(true)
+    Promise.all([
+      apiFetch(`/api/payments/student/${student.id}`).then(r => (r.ok ? r.json() : [])),
+      apiFetch(`/api/notifications/student/${student.id}`).then(r => (r.ok ? r.json() : [])),
+    ])
+      .then(([payData, notifData]) => {
+        if (!active) return
+        setHistory(payData)
+        setReminders(notifData)
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoadingExtra(false)
+      })
+    return () => { active = false }
+  }, [student.id, student.ultimoPago])
+
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-start justify-center p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl my-8">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl my-8">
         <div className="flex items-center justify-between p-6 border-b border-gray-100">
           <div>
             <h2 className="text-lg font-bold text-gray-900">{student.nombre} {student.apellido}</h2>
@@ -394,6 +502,54 @@ function DetailModal({ student, onClose, onEdit, onPay }) {
             <Section title="PIN de Acceso" value="••••" />
             <Section title="Fecha de inscripción" value={fmtDate(student.fechaInscripcion)} />
             <Section title="Último pago" value={fmtDate(student.ultimoPago)} />
+          </div>
+
+          {/* Historial de pagos del alumno */}
+          <div className="border-t border-gray-100 pt-5">
+            <h3 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3">Historial de pagos</h3>
+            {loadingExtra ? (
+              <p className="text-xs text-gray-400">Cargando historial...</p>
+            ) : history.length === 0 ? (
+              <p className="text-xs text-gray-400">Sin pagos registrados en sistema.</p>
+            ) : (
+              <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                {history.map(h => (
+                  <div key={h.id} className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-gray-50 border border-gray-100 text-xs">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-gray-800 truncate">{h.title || 'Pago'}</p>
+                      <p className="text-gray-400">
+                        {fmtDate(h.date)} · Folio #{h.folio}
+                        {h.type === 'tuition' ? ` · ${h.method === 'online' ? 'En línea' : 'Caja'}` : ''}
+                      </p>
+                    </div>
+                    <span className="font-bold text-[#166534] whitespace-nowrap">${(h.displayAmount || h.amount || 0).toLocaleString()} MXN</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Recordatorios enviados al alumno */}
+          <div className="border-t border-gray-100 pt-5">
+            <h3 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3">Recordatorios mensuales enviados</h3>
+            {loadingExtra ? (
+              <p className="text-xs text-gray-400">Cargando avisos...</p>
+            ) : reminders.length === 0 ? (
+              <p className="text-xs text-gray-400">Sin recordatorios enviados a este alumno.</p>
+            ) : (
+              <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
+                {reminders.map(r => (
+                  <div key={r.id} className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-gray-50 border border-gray-100 text-xs">
+                    <span className="text-gray-700 font-medium">
+                      {r.type === 'vencida' ? 'Colegiatura vencida' : 'Por vencer'} · {new Date(r.createdAt).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' })}
+                    </span>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${r.status === 'sent' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                      {r.status === 'sent' ? 'ENVIADO' : 'FALLIDO'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
@@ -536,6 +692,7 @@ export default function Admin() {
   const [paymentHistory, setPaymentHistory] = useState([])
   const [notifications, setNotifications] = useState([])
   const [auditLogs, setAuditLogs] = useState([])
+  const [remindersEnabled, setRemindersEnabled] = useState(false)
   const [sendingReminders, setSendingReminders] = useState(false)
   const toastTimerRef = useRef(null)
 
@@ -569,16 +726,21 @@ export default function Admin() {
     setLoadingData(true)
     const load = async () => {
       try {
-        const [studRes, payRes, notifRes, auditRes] = await Promise.all([
+        const [studRes, payRes, notifRes, auditRes, statusRes] = await Promise.all([
           apiFetch('/api/students'),
           apiFetch('/api/payments'),
           apiFetch('/api/notifications'),
           apiFetch('/api/audit'),
+          apiFetch('/api/notifications/status'),
         ])
         if (studRes.ok) setStudents(await studRes.json())
         if (payRes.ok) setPaymentHistory(await payRes.json())
         if (notifRes.ok) setNotifications(await notifRes.json())
         if (auditRes.ok) setAuditLogs(await auditRes.json())
+        if (statusRes.ok) {
+          const st = await statusRes.json()
+          setRemindersEnabled(Boolean(st.enabled))
+        }
       } catch (err) {
         console.error('Error loading data:', err)
       } finally {
@@ -749,12 +911,15 @@ export default function Admin() {
         setStudents(prev => [newStudent, ...prev])
         setModalAdd(false)
         showToast('Alumno agregado correctamente')
-      } else {
-        const err = await res.json().catch(() => ({}))
-        showToast(err.error || 'Error al agregar alumno', 'error')
+        return { ok: true }
       }
+      const err = await res.json().catch(() => ({}))
+      const message = err.error || 'Error al agregar alumno'
+      showToast(message, 'error')
+      return { ok: false, error: message }
     } catch {
       showToast('Error de conexión', 'error')
+      return { ok: false, error: 'Error de conexión' }
     }
   }
 
@@ -770,12 +935,15 @@ export default function Admin() {
         setModalEdit(null)
         setModalDetail(null)
         showToast('Datos actualizados')
-      } else {
-        const err = await res.json().catch(() => ({}))
-        showToast(err.error || 'Error al actualizar', 'error')
+        return { ok: true }
       }
+      const err = await res.json().catch(() => ({}))
+      const message = err.error || 'Error al actualizar'
+      showToast(message, 'error')
+      return { ok: false, error: message }
     } catch {
       showToast('Error de conexión', 'error')
+      return { ok: false, error: 'Error de conexión' }
     }
   }
 
@@ -1395,11 +1563,16 @@ export default function Admin() {
             <div className={`${cardSurface} rounded-2xl shadow-sm border p-6`}>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                 <div>
-                  <h3 className={`font-bold text-sm ${dark ? 'text-white' : 'text-gray-900'}`}>Recordatorios Automáticos de WhatsApp</h3>
-                  <p className={`text-xs mt-1 ${dark ? 'text-gray-400' : 'text-gray-500'}`}>Se envían automáticamente todos los días a las 9:00 AM vía Twilio</p>
+                  <h3 className={`font-bold text-sm ${dark ? 'text-white' : 'text-gray-900'}`}>Recordatorios Mensuales de WhatsApp</h3>
+                  <p className={`text-xs mt-1 ${dark ? 'text-gray-400' : 'text-gray-500'}`}>
+                    {remindersEnabled
+                      ? 'Verificación diaria a las 9:00 AM (CDMX) · Máximo 1 recordatorio mensual por alumno con adeudo'
+                      : 'Envíos automáticos pausados temporalmente (ningún mensaje saldrá por Twilio)'}
+                  </p>
                 </div>
                 <button
                   onClick={async () => {
+                    if (!remindersEnabled) return
                     setSendingReminders(true)
                     try {
                       const res = await apiFetch('/api/notifications/send-now', { method: 'POST', body: '{}' })
@@ -1417,11 +1590,11 @@ export default function Admin() {
                       setSendingReminders(false)
                     }
                   }}
-                  disabled={sendingReminders}
-                  className="flex items-center gap-2 bg-green-600 hover:bg-green-700 disabled:bg-green-400 text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors"
+                  disabled={!remindersEnabled || sendingReminders}
+                  className="flex items-center gap-2 bg-green-600 hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors"
                 >
                   <Send className="w-4 h-4" />
-                  {sendingReminders ? 'Enviando...' : 'Enviar recordatorios ahora'}
+                  {!remindersEnabled ? 'Envíos pausados' : sendingReminders ? 'Enviando...' : 'Enviar recordatorios ahora'}
                 </button>
               </div>
 

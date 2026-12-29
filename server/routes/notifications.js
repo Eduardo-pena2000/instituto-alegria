@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import prisma from '../lib/prisma.js'
-import { authenticateAdmin } from '../middleware/auth.js'
+import { authenticateAdmin, authenticateAny } from '../middleware/auth.js'
 import { sendWhatsAppReminder } from '../services/whatsapp.js'
 import { getTuitionStatus } from '../shared/helpers.js'
 import { checkAndSendReminders } from '../jobs/tuitionReminders.js'
@@ -8,15 +8,44 @@ import { logAudit } from '../lib/audit.js'
 
 const router = Router()
 
-// All routes require admin auth
-router.use(authenticateAdmin)
+const isRemindersEnabled = () => process.env.ENABLE_WHATSAPP_REMINDERS === 'true'
 
-// GET /api/notifications — last 50 notifications
-router.get('/', async (req, res) => {
+// GET /api/notifications/status — admin only
+router.get('/status', authenticateAdmin, (_req, res) => {
+  res.json({ enabled: isRemindersEnabled() })
+})
+
+// GET /api/notifications/student/:studentId — parent (own student only) or admin
+router.get('/student/:studentId', authenticateAny, async (req, res) => {
+  try {
+    if (req.user.role === 'parent' && req.user.studentId !== req.params.studentId) {
+      return res.status(403).json({ error: 'Acceso denegado' })
+    }
+
+    const notifications = await prisma.whatsAppNotification.findMany({
+      where: { studentId: req.params.studentId },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+      select: {
+        id: true,
+        type: true,
+        status: true,
+        createdAt: true,
+      },
+    })
+    res.json(notifications)
+  } catch (err) {
+    console.error('Error fetching student notifications:', err)
+    res.status(500).json({ error: 'Error al obtener recordatorios del alumno' })
+  }
+})
+
+// GET /api/notifications — last 300 notifications (admin only)
+router.get('/', authenticateAdmin, async (req, res) => {
   try {
     const notifications = await prisma.whatsAppNotification.findMany({
       orderBy: { createdAt: 'desc' },
-      take: 50,
+      take: 300,
       include: {
         student: { select: { nombre: true, apellido: true, nivel: true, grado: true } },
       },
@@ -28,13 +57,13 @@ router.get('/', async (req, res) => {
   }
 })
 
-// GET /api/notifications/pending — students needing a reminder now
-router.get('/pending', async (req, res) => {
+// GET /api/notifications/pending — students needing a monthly reminder (admin only)
+router.get('/pending', authenticateAdmin, async (req, res) => {
   try {
-    const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000)
+    const now = new Date()
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1)
 
-    // Fetch all students and all recent notifications in just 2 queries (instead of N+1)
-    const [students, recentNotifications] = await Promise.all([
+    const [students, monthNotifications] = await Promise.all([
       prisma.student.findMany({
         where: { nivel: { not: 'egresado' } },
         select: {
@@ -48,15 +77,15 @@ router.get('/pending', async (req, res) => {
         },
       }),
       prisma.whatsAppNotification.findMany({
-        where: { createdAt: { gte: oneDayAgo } },
-        select: { studentId: true, type: true },
+        where: {
+          createdAt: { gte: startOfMonth },
+          status: 'sent',
+        },
+        select: { studentId: true },
       }),
     ])
 
-    // Build a lookup set for fast checking: "studentId:type"
-    const notifiedSet = new Set(
-      recentNotifications.map(n => `${n.studentId}:${n.type}`)
-    )
+    const notifiedThisMonth = new Set(monthNotifications.map(n => n.studentId))
 
     const pending = []
     for (const student of students) {
@@ -75,7 +104,7 @@ router.get('/pending', async (req, res) => {
         },
         type: status.type,
         label: status.label,
-        alreadyNotified: notifiedSet.has(`${student.id}:${status.type}`),
+        alreadyNotified: notifiedThisMonth.has(student.id),
       })
     }
 
@@ -86,8 +115,11 @@ router.get('/pending', async (req, res) => {
   }
 })
 
-// POST /api/notifications/send-now — trigger all reminders manually
-router.post('/send-now', async (req, res) => {
+// POST /api/notifications/send-now — trigger monthly reminders manually (admin only)
+router.post('/send-now', authenticateAdmin, async (req, res) => {
+  if (!isRemindersEnabled()) {
+    return res.status(503).json({ error: 'Los recordatorios automáticos por WhatsApp están desactivados temporalmente.' })
+  }
   try {
     const result = await checkAndSendReminders()
     await logAudit(req, {
@@ -101,8 +133,11 @@ router.post('/send-now', async (req, res) => {
   }
 })
 
-// POST /api/notifications/send/:studentId — send reminder to specific student
-router.post('/send/:studentId', async (req, res) => {
+// POST /api/notifications/send/:studentId — send reminder to specific student (admin only)
+router.post('/send/:studentId', authenticateAdmin, async (req, res) => {
+  if (!isRemindersEnabled()) {
+    return res.status(503).json({ error: 'Los recordatorios automáticos por WhatsApp están desactivados temporalmente.' })
+  }
   try {
     const student = await prisma.student.findUnique({ where: { id: req.params.studentId } })
     if (!student) {

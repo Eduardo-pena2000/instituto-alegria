@@ -3,7 +3,7 @@ import { useNavigate, Link } from 'react-router-dom'
 import {
     ArrowRight, ShieldCheck, CreditCard,
     LogOut, AlertCircle, FileText, Calendar, CheckCircle,
-    BookOpen, Shirt, ChevronDown, ChevronUp, ShoppingCart, Package
+    BookOpen, ChevronDown, ChevronUp, ShoppingCart, Package, Bell
 } from 'lucide-react'
 import { apiFetch } from '../utils/auth'
 import { getTuitionStatus, fmtDate, getNextDueDate, fmtDateObj } from '../utils/helpers'
@@ -107,11 +107,8 @@ function ParentLogin({ onLogin }) {
 }
 
 function RequisitosSection({ nivel }) {
-    const [openSection, setOpenSection] = useState(null)
     const req = REQUISITOS[nivel]
     if (!req) return null
-
-    const toggle = (section) => setOpenSection(openSection === section ? null : section)
 
     return (
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
@@ -120,97 +117,36 @@ function RequisitosSection({ nivel }) {
                     <BookOpen className="w-4 h-4" /> Requisitos del Ciclo Escolar {SCHOOL_CYCLE}
                 </h3>
                 <p className="text-sm text-gray-500 mt-2">
-                    Lista de uniformes y materiales para <strong>{getCurrentTuition(nivel).label}</strong>
+                    Lista de libros y materiales para <strong>{getCurrentTuition(nivel).label}</strong>
                 </p>
             </div>
 
-            {/* Uniformes */}
-            <div className="border-b border-gray-50">
-                <button onClick={() => toggle('uniformes')}
-                    className="w-full p-5 flex items-center justify-between hover:bg-gray-50 transition-colors">
-                    <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center">
-                            <Shirt className="w-5 h-5 text-[#1e3166]" />
+            <div className="p-5">
+                <div className="bg-green-50/50 rounded-xl border border-green-100/50 divide-y divide-green-100/50">
+                    {req.libros.map((l, i) => (
+                        <div key={i} className="px-4 py-3 flex items-start justify-between gap-3">
+                            <div className="flex items-start gap-2 min-w-0">
+                                <CheckCircle className="w-4 h-4 text-[#166534] shrink-0 mt-0.5" />
+                                <span className="text-sm text-gray-700">{l.item}</span>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                                {l.nota && (
+                                    <span className="text-xs font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">
+                                        {l.nota}
+                                    </span>
+                                )}
+                                {l.cantidad && (
+                                    <span className="text-xs font-bold text-[#166534] bg-green-100 px-2 py-0.5 rounded-full">
+                                        x{l.cantidad}
+                                    </span>
+                                )}
+                            </div>
                         </div>
-                        <div className="text-left">
-                            <p className="font-bold text-gray-900 text-sm">Uniformes</p>
-                            <p className="text-xs text-gray-500">{req.uniformes.length} artículos requeridos</p>
-                        </div>
-                    </div>
-                    {openSection === 'uniformes'
-                        ? <ChevronUp className="w-5 h-5 text-gray-400" />
-                        : <ChevronDown className="w-5 h-5 text-gray-400" />}
-                </button>
-                {openSection === 'uniformes' && (
-                    <div className="px-5 pb-5">
-                        <div className="bg-blue-50/50 rounded-xl border border-blue-100/50 divide-y divide-blue-100/50">
-                            {req.uniformes.map((u, i) => (
-                                <div key={i} className="px-4 py-3 flex items-start justify-between gap-3">
-                                    <div className="flex items-start gap-2 min-w-0">
-                                        <CheckCircle className="w-4 h-4 text-[#1e3166] shrink-0 mt-0.5" />
-                                        <span className="text-sm text-gray-700">{u.item}</span>
-                                    </div>
-                                    {u.cantidad && (
-                                        <span className="text-xs font-bold text-[#1e3166] bg-blue-100 px-2 py-0.5 rounded-full shrink-0">
-                                            x{u.cantidad}
-                                        </span>
-                                    )}
-                                </div>
-                            ))}
-                        </div>
-                        <p className="text-xs text-gray-400 mt-3 px-1">
-                            Los uniformes con logo se adquieren en la tienda escolar o con proveedores autorizados.
-                        </p>
-                    </div>
-                )}
-            </div>
-
-            {/* Libros y materiales */}
-            <div>
-                <button onClick={() => toggle('libros')}
-                    className="w-full p-5 flex items-center justify-between hover:bg-gray-50 transition-colors">
-                    <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-green-50 flex items-center justify-center">
-                            <BookOpen className="w-5 h-5 text-[#166534]" />
-                        </div>
-                        <div className="text-left">
-                            <p className="font-bold text-gray-900 text-sm">Libros y materiales</p>
-                            <p className="text-xs text-gray-500">{req.libros.length} artículos requeridos</p>
-                        </div>
-                    </div>
-                    {openSection === 'libros'
-                        ? <ChevronUp className="w-5 h-5 text-gray-400" />
-                        : <ChevronDown className="w-5 h-5 text-gray-400" />}
-                </button>
-                {openSection === 'libros' && (
-                    <div className="px-5 pb-5">
-                        <div className="bg-green-50/50 rounded-xl border border-green-100/50 divide-y divide-green-100/50">
-                            {req.libros.map((l, i) => (
-                                <div key={i} className="px-4 py-3 flex items-start justify-between gap-3">
-                                    <div className="flex items-start gap-2 min-w-0">
-                                        <CheckCircle className="w-4 h-4 text-[#166534] shrink-0 mt-0.5" />
-                                        <span className="text-sm text-gray-700">{l.item}</span>
-                                    </div>
-                                    <div className="flex items-center gap-2 shrink-0">
-                                        {l.nota && (
-                                            <span className="text-xs font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">
-                                                {l.nota}
-                                            </span>
-                                        )}
-                                        {l.cantidad && (
-                                            <span className="text-xs font-bold text-[#166534] bg-green-100 px-2 py-0.5 rounded-full">
-                                                x{l.cantidad}
-                                            </span>
-                                        )}
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                        <p className="text-xs text-gray-400 mt-3 px-1">
-                            Los libros de la SEP se entregan gratuitamente al inicio del ciclo escolar.
-                        </p>
-                    </div>
-                )}
+                    ))}
+                </div>
+                <p className="text-xs text-gray-400 mt-3 px-1">
+                    Los libros de la SEP se entregan gratuitamente al inicio del ciclo escolar.
+                </p>
             </div>
         </div>
     )
@@ -241,6 +177,14 @@ function HistoryRow({ h }) {
                             <span>{fmtDate(h.date)}</span>
                             <span>•</span>
                             <span className="font-mono bg-gray-100 px-1.5 py-0.5 rounded text-gray-600">Folio #{h.folio}</span>
+                            {!isStore && (
+                                <>
+                                    <span>•</span>
+                                    <span className={`px-1.5 py-0.5 rounded border ${h.method === 'online' ? 'text-green-700 bg-green-50 border-green-100' : 'text-gray-700 bg-gray-50 border-gray-200'}`}>
+                                        {h.method === 'online' ? 'Pago en línea' : 'Pago en caja'}
+                                    </span>
+                                </>
+                            )}
                             {isStore && (
                                 <>
                                     <span>•</span>
@@ -314,6 +258,7 @@ export default function ParentPortal() {
     const [student, setStudent] = useState(null)
     const [checkingAuth, setCheckingAuth] = useState(true)
     const [history, setHistory] = useState([])
+    const [reminders, setReminders] = useState([])
     const [portalTab, setPortalTab] = useState('cuenta')
     const [storeCart, setStoreCart] = useState({})
     const navigate = useNavigate()
@@ -336,10 +281,18 @@ export default function ParentPortal() {
 
     useEffect(() => {
         if (!student) return
-        apiFetch(`/api/payments/student/${student.id}`)
-            .then(r => (r.ok ? r.json() : []))
-            .then(setHistory)
-            .catch(() => setHistory([]))
+        Promise.all([
+            apiFetch(`/api/payments/student/${student.id}`).then(r => (r.ok ? r.json() : [])),
+            apiFetch(`/api/notifications/student/${student.id}`).then(r => (r.ok ? r.json() : [])),
+        ])
+            .then(([payData, notifData]) => {
+                setHistory(payData)
+                setReminders(notifData)
+            })
+            .catch(() => {
+                setHistory([])
+                setReminders([])
+            })
     }, [student])
 
     const handleLogin = (studentData) => {
@@ -354,6 +307,7 @@ export default function ParentPortal() {
         }
         setStudent(null)
         setHistory([])
+        setReminders([])
         setStoreCart({})
     }
 
@@ -513,10 +467,47 @@ export default function ParentPortal() {
                                 {history.length === 0 ? (
                                     <div className="p-8 text-center text-gray-400">
                                         <FileText className="w-8 h-8 mx-auto mb-3 opacity-20" />
-                                        No hay movimientos registrados en línea para este alumno.
+                                        No hay movimientos registrados para este alumno.
                                     </div>
                                 ) : history.map(h => (
                                     <HistoryRow key={h.id} h={h} />
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Monthly Reminders History */}
+                        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                            <div className="p-6 border-b border-gray-100">
+                                <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest flex items-center gap-2">
+                                    <Bell className="w-4 h-4" /> Recordatorios y avisos mensuales
+                                </h3>
+                            </div>
+
+                            <div className="divide-y divide-gray-50">
+                                {reminders.length === 0 ? (
+                                    <div className="p-8 text-center text-gray-400 text-sm">
+                                        <Bell className="w-8 h-8 mx-auto mb-3 opacity-20" />
+                                        No hay avisos de adeudo registrados.
+                                    </div>
+                                ) : reminders.map(r => (
+                                    <div key={r.id} className="p-4 sm:px-6 flex items-center justify-between gap-4">
+                                        <div className="flex items-center gap-3 min-w-0">
+                                            <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${r.type === 'vencida' ? 'bg-red-100 text-red-600' : 'bg-amber-100 text-amber-600'}`}>
+                                                <Bell className="w-4 h-4" />
+                                            </div>
+                                            <div className="min-w-0">
+                                                <p className="text-sm font-semibold text-gray-900">
+                                                    {r.type === 'vencida' ? 'Aviso de colegiatura vencida' : 'Recordatorio de colegiatura por vencer'}
+                                                </p>
+                                                <p className="text-xs text-gray-400">
+                                                    {new Date(r.createdAt).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full shrink-0 ${r.status === 'sent' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                                            {r.status === 'sent' ? 'ENVIADO' : 'NO ENTREGADO'}
+                                        </span>
+                                    </div>
                                 ))}
                             </div>
                         </div>

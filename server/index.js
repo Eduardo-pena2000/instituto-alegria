@@ -86,7 +86,7 @@ app.use(cors({
 // Rate limiting
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 100,
+  max: 200,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Demasiadas solicitudes. Intenta de nuevo en 15 minutos.' },
@@ -300,15 +300,15 @@ app.use((err, req, res, _next) => {
   res.status(500).json({ error: 'Error interno del servidor' })
 })
 
-// ── WhatsApp reminder cron job ──────────────────────────────
-if (process.env.TWILIO_ACCOUNT_SID) {
+// ── WhatsApp reminder cron job (explicit opt-in) ────────────
+if (process.env.ENABLE_WHATSAPP_REMINDERS === 'true' && process.env.TWILIO_ACCOUNT_SID) {
   cron.schedule('0 9 * * *', () => {
-    console.log('Running scheduled tuition reminders...')
+    console.log('Running scheduled monthly tuition reminders...')
     checkAndSendReminders().catch(err => console.error('Cron reminder error:', err))
-  })
-  console.log('WhatsApp reminders cron scheduled (daily at 9:00 AM)')
+  }, { timezone: 'America/Mexico_City' })
+  console.log('WhatsApp reminders cron scheduled (daily at 9:00 AM America/Mexico_City)')
 } else {
-  console.log('WhatsApp reminders disabled (TWILIO_ACCOUNT_SID not set)')
+  console.log('WhatsApp automatic reminders disabled')
 }
 
 // ── Start server & graceful shutdown ───────────────────────
@@ -341,6 +341,8 @@ const server = app.listen(PORT, '0.0.0.0', () => {
   console.log(`  POST /api/contact`)
   console.log(`  POST /api/webhook`)
   console.log(`  GET  /api/notifications`)
+  console.log(`  GET  /api/notifications/status`)
+  console.log(`  GET  /api/notifications/student/:studentId`)
   console.log(`  GET  /api/notifications/pending`)
   console.log(`  POST /api/notifications/send-now`)
   console.log(`  POST /api/notifications/send/:studentId`)

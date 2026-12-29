@@ -2,13 +2,6 @@
 
 export const REQUISITOS = {
     preescolar: {
-        uniformes: [
-            { item: 'Uniforme diario (playera polo blanca con logo, pantalón azul marino)', cantidad: 2 },
-            { item: 'Uniforme de educación física (pants y playera deportiva con logo)', cantidad: 1 },
-            { item: 'Bata escolar (para actividades artísticas)', cantidad: 1 },
-            { item: 'Zapatos negros escolares', cantidad: 1 },
-            { item: 'Tenis blancos (para educación física)', cantidad: 1 },
-        ],
         libros: [
             { item: 'Libro de trabajo "Mis primeras letras" (proporcionado por la SEP)', nota: 'Gratuito' },
             { item: 'Libro de trabajo "Pensamiento matemático"', nota: 'Gratuito' },
@@ -19,13 +12,6 @@ export const REQUISITOS = {
         ],
     },
     primaria: {
-        uniformes: [
-            { item: 'Uniforme diario (playera polo blanca con logo, pantalón azul marino)', cantidad: 2 },
-            { item: 'Uniforme de educación física (pants y playera deportiva con logo)', cantidad: 1 },
-            { item: 'Suéter azul marino con logo', cantidad: 1 },
-            { item: 'Zapatos negros escolares', cantidad: 1 },
-            { item: 'Tenis blancos (para educación física)', cantidad: 1 },
-        ],
         libros: [
             { item: 'Libros de texto gratuitos de la SEP (se entregan en la escuela)', nota: 'Gratuito' },
             { item: 'Cuaderno profesional cuadrícula chica (Matemáticas)', cantidad: 2 },
@@ -37,13 +23,6 @@ export const REQUISITOS = {
         ],
     },
     secundaria: {
-        uniformes: [
-            { item: 'Uniforme diario (camisa blanca con logo, pantalón gris)', cantidad: 2 },
-            { item: 'Uniforme de educación física (pants y playera deportiva con logo)', cantidad: 1 },
-            { item: 'Suéter gris con logo', cantidad: 1 },
-            { item: 'Zapatos negros escolares', cantidad: 1 },
-            { item: 'Tenis blancos (para educación física)', cantidad: 1 },
-        ],
         libros: [
             { item: 'Libros de texto gratuitos de la SEP (se entregan en la escuela)', nota: 'Gratuito' },
             { item: 'Cuaderno profesional cuadrícula chica (Matemáticas)', cantidad: 2 },

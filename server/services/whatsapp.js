@@ -36,6 +36,10 @@ function buildMessage(student, status) {
 }
 
 async function sendWhatsAppReminder(student, type) {
+  if (process.env.ENABLE_WHATSAPP_REMINDERS !== 'true') {
+    return { success: false, messageSid: null, error: 'Recordatorios automáticos desactivados temporalmente' }
+  }
+
   const twilioClient = getClient()
   if (!twilioClient) {
     return { success: false, messageSid: null, error: 'Twilio not configured' }

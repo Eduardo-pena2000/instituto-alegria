@@ -2,13 +2,15 @@ import prisma from '../lib/prisma.js'
 import { sendWhatsAppReminder } from '../services/whatsapp.js'
 import { getTuitionStatus } from '../shared/helpers.js'
 
+const BATCH_SIZE = 5
+
 export async function checkAndSendReminders() {
-  console.log(`[${new Date().toISOString()}] Checking tuition reminders...`)
+  console.log(`[${new Date().toISOString()}] Checking monthly tuition reminders...`)
 
-  const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000)
+  const now = new Date()
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1)
 
-  // Fetch all data in 2 queries instead of N+1
-  const [students, recentNotifications] = await Promise.all([
+  const [students, monthNotifications] = await Promise.all([
     prisma.student.findMany({
       where: { nivel: { not: 'egresado' } },
       select: {
@@ -22,53 +24,61 @@ export async function checkAndSendReminders() {
       },
     }),
     prisma.whatsAppNotification.findMany({
-      where: { createdAt: { gte: oneDayAgo } },
-      select: { studentId: true, type: true },
+      where: {
+        createdAt: { gte: startOfMonth },
+        status: 'sent',
+      },
+      select: { studentId: true },
     }),
   ])
 
-  // Build lookup set for fast checking
-  const notifiedSet = new Set(
-    recentNotifications.map(n => `${n.studentId}:${n.type}`)
-  )
+  // Max 1 successful reminder per student per calendar month
+  const notifiedThisMonth = new Set(monthNotifications.map(n => n.studentId))
 
-  let sent = 0
-  let failed = 0
+  const toNotify = []
   let skipped = 0
 
   for (const student of students) {
     const status = getTuitionStatus(student.ultimoPago)
-
-    // Only notify for por_vencer or vencida
     if (status.type === 'vigente') continue
 
-    // Check if we already sent this type of notification in the last 24h
-    if (notifiedSet.has(`${student.id}:${status.type}`)) {
+    if (notifiedThisMonth.has(student.id)) {
       skipped++
       continue
     }
 
-    const result = await sendWhatsAppReminder(student, status.type)
+    toNotify.push({ student, status })
+  }
 
-    await prisma.whatsAppNotification.create({
-      data: {
-        studentId: student.id,
-        type: status.type,
-        phone: student.telefono,
-        messageSid: result.messageSid,
-        status: result.success ? 'sent' : 'failed',
-        error: result.error,
-      },
-    })
+  let sent = 0
+  let failed = 0
 
-    if (result.success) {
-      sent++
-    } else {
-      failed++
+  for (let i = 0; i < toNotify.length; i += BATCH_SIZE) {
+    const batch = toNotify.slice(i, i + BATCH_SIZE)
+    const results = await Promise.all(
+      batch.map(async ({ student, status }) => {
+        const result = await sendWhatsAppReminder(student, status.type)
+        await prisma.whatsAppNotification.create({
+          data: {
+            studentId: student.id,
+            type: status.type,
+            phone: student.telefono,
+            messageSid: result.messageSid,
+            status: result.success ? 'sent' : 'failed',
+            error: result.error,
+          },
+        })
+        return result.success
+      })
+    )
+
+    for (const ok of results) {
+      if (ok) sent++
+      else failed++
     }
   }
 
-  const summary = `Reminders complete: ${sent} sent, ${failed} failed, ${skipped} skipped (already notified)`
+  const summary = `Monthly reminders complete: ${sent} sent, ${failed} failed, ${skipped} skipped (already notified this month)`
   console.log(`[${new Date().toISOString()}] ${summary}`)
   return { sent, failed, skipped }
 }
