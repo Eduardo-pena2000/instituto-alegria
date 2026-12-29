@@ -95,6 +95,8 @@ function sendWhatsApp(student) {
   window.open(`https://wa.me/52${phone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer')
 }
 
+const normNivel = (n) => (n || '').trim().toLowerCase()
+
 function SortIcon({ field, sortField, sortAsc }) {
   if (sortField !== field) return <ChevronUp className="w-3 h-3 text-gray-300" />
   return sortAsc
@@ -517,7 +519,7 @@ export default function Admin() {
   const [loadingData, setLoadingData] = useState(true)
 
   const [search, setSearch] = useState('')
-  const [filterNivel, setFilterNivel] = useState('all')
+  const [filterNivel, setFilterNivel] = useState('active')
   const [filterStatus, setFilterStatus] = useState('all')
   const [sortField, setSortField] = useState('apellido')
   const [sortAsc, setSortAsc] = useState(true)
@@ -601,25 +603,52 @@ export default function Admin() {
   }, [])
 
   /* ── Memoized derived data (all hooks BEFORE any early return) ── */
-  const total = students.length
+  const activeStudents = useMemo(
+    () => students.filter(s => normNivel(s.nivel) !== 'egresado'),
+    [students]
+  )
+  const egresadosCount = students.length - activeStudents.length
+  const total = activeStudents.length
 
   const { vigentes, porVencer, vencidas } = useMemo(() => {
-    return students.reduce((acc, s) => {
+    return activeStudents.reduce((acc, s) => {
       const label = getTuitionStatus(s.ultimoPago).label
       if (label === 'VIGENTE') acc.vigentes++
       else if (label === 'POR VENCER') acc.porVencer++
       else acc.vencidas++
       return acc
     }, { vigentes: 0, porVencer: 0, vencidas: 0 })
-  }, [students])
+  }, [activeStudents])
 
   const levelCounts = useMemo(() => {
-    const counts = { preescolar: 0, primaria: 0, secundaria: 0 }
-    for (const s of students) {
-      if (counts[s.nivel] !== undefined) counts[s.nivel]++
+    const counts = { preescolar: 0, primaria: 0, secundaria: 0, otros: 0 }
+    for (const s of activeStudents) {
+      const key = normNivel(s.nivel)
+      if (key === 'preescolar' || key === 'primaria' || key === 'secundaria') {
+        counts[key]++
+      } else {
+        counts.otros++
+      }
     }
     return counts
-  }, [students])
+  }, [activeStudents])
+
+  const gradeBreakdown = useMemo(() => {
+    const map = { preescolar: {}, primaria: {}, secundaria: {} }
+    for (const s of activeStudents) {
+      const n = normNivel(s.nivel)
+      if (!map[n]) continue
+      const g = (s.grado || 'Sin grado').trim()
+      map[n][g] = (map[n][g] || 0) + 1
+    }
+    const sortEntries = (obj) =>
+      Object.entries(obj).sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true }))
+    return {
+      preescolar: sortEntries(map.preescolar),
+      primaria: sortEntries(map.primaria),
+      secundaria: sortEntries(map.secundaria),
+    }
+  }, [activeStudents])
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -631,7 +660,11 @@ export default function Admin() {
           (s.matricula || '').toLowerCase().includes(q) ||
           s.telefono.includes(q) ||
           (s.email || '').toLowerCase().includes(q)
-        const matchN = filterNivel === 'all' || s.nivel === filterNivel
+        const n = normNivel(s.nivel)
+        const matchN =
+          filterNivel === 'all' ? true :
+          filterNivel === 'active' ? n !== 'egresado' :
+          n === filterNivel
         const matchS = filterStatus === 'all' || getTuitionStatus(s.ultimoPago).label === filterStatus
         return matchQ && matchN && matchS
       })
@@ -648,11 +681,11 @@ export default function Admin() {
   }, [students, search, filterNivel, filterStatus, sortField, sortAsc])
 
   const pendingReminders = useMemo(() => {
-    return students.filter(s => getTuitionStatus(s.ultimoPago).label !== 'VIGENTE')
-  }, [students])
+    return activeStudents.filter(s => getTuitionStatus(s.ultimoPago).label !== 'VIGENTE')
+  }, [activeStudents])
 
   const calendarStudents = useMemo(() => {
-    return students
+    return activeStudents
       .map(s => ({
         ...s,
         venc: getNextDueDate(s.ultimoPago),
@@ -664,11 +697,15 @@ export default function Admin() {
         if (!b.venc) return 1
         return a.venc - b.venc
       })
-  }, [students])
+  }, [activeStudents])
 
   const monthlyRevenueEstimate = useMemo(() => {
-    return students.reduce((sum, s) => sum + getCurrentTuition(s.nivel).amount, 0)
-  }, [students])
+    return (
+      levelCounts.preescolar * getCurrentTuition('preescolar').amount +
+      levelCounts.primaria * getCurrentTuition('primaria').amount +
+      levelCounts.secundaria * getCurrentTuition('secundaria').amount
+    )
+  }, [levelCounts])
 
   /* ── Auth ── */
   const login = () => setAuth(true)
@@ -787,13 +824,13 @@ export default function Admin() {
     : 'bg-gray-50 border-gray-100 text-gray-800 placeholder:text-gray-300 focus:border-[#1e3166] focus:bg-white'
 
   return (
-    <div className={`min-h-screen ${bg} transition-colors duration-300`}>
+    <div className={`min-h-screen w-full max-w-full overflow-x-clip ${bg} transition-colors duration-300`}>
       {/* Top bar */}
-      <header className="sticky top-0 z-40 shadow-xl" style={{ background: 'linear-gradient(135deg, #0e1630 0%, #1e3166 60%, #132a14 100%)' }}>
+      <header className="sticky top-0 z-40 w-full shadow-xl" style={{ background: 'linear-gradient(135deg, #0e1630 0%, #1e3166 60%, #132a14 100%)' }}>
         <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: 'radial-gradient(circle, #ffffff 1px, transparent 1px)', backgroundSize: '20px 20px' }} />
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+        <div className="relative max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div className="h-10 w-10 sm:h-11 sm:w-11 rounded-xl overflow-hidden ring-2 ring-white/15 shadow-lg shrink-0">
+            <div className="h-9 w-9 sm:h-11 sm:w-11 rounded-xl overflow-hidden ring-2 ring-white/15 shadow-lg shrink-0">
               <img src="/logo.jpg" alt="IEA" className="h-full w-full object-cover" />
             </div>
             <div className="min-w-0">
@@ -803,18 +840,18 @@ export default function Admin() {
           </div>
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <div className="relative">
-              <button onClick={() => setShowNotif(!showNotif)} className="p-2 text-blue-200/70 hover:text-white hover:bg-white/10 rounded-lg transition-all relative">
+              <button onClick={() => setShowNotif(!showNotif)} className="p-2 text-blue-200/70 hover:text-white hover:bg-white/10 rounded-lg transition-all relative" aria-label="Notificaciones">
                 <Bell className="w-4 h-4" />
                 {vencidas > 0 && <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-red-500 rounded-full text-[9px] font-bold text-white flex items-center justify-center">{vencidas}</span>}
               </button>
               {showNotif && (
-                <div className="absolute right-0 mt-2 w-[calc(100vw-2rem)] sm:w-72 max-w-xs bg-white rounded-xl shadow-2xl border border-gray-100 overflow-hidden z-50">
-                  <div className="p-3 border-b border-gray-100 bg-gray-50">
-                    <p className="text-xs font-bold text-gray-700">Notificaciones</p>
+                <div className={`absolute right-0 mt-2 w-[calc(100vw-2rem)] sm:w-72 max-w-xs rounded-xl shadow-2xl border overflow-hidden z-50 ${dark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'}`}>
+                  <div className={`p-3 border-b ${dark ? 'border-gray-700 bg-gray-900/60' : 'border-gray-100 bg-gray-50'}`}>
+                    <p className={`text-xs font-bold ${dark ? 'text-gray-200' : 'text-gray-700'}`}>Notificaciones</p>
                   </div>
                   <div className="max-h-60 overflow-y-auto">
-                    {vencidas > 0 && <div className="p-3 border-b border-gray-50 flex items-start gap-2"><AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" /><p className="text-xs text-gray-600"><strong className="text-red-600">{vencidas} alumno{vencidas > 1 ? 's' : ''}</strong> con colegiatura vencida</p></div>}
-                    {porVencer > 0 && <div className="p-3 border-b border-gray-50 flex items-start gap-2"><Clock className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" /><p className="text-xs text-gray-600"><strong className="text-amber-600">{porVencer} alumno{porVencer > 1 ? 's' : ''}</strong> por vencer esta semana</p></div>}
+                    {vencidas > 0 && <div className={`p-3 border-b flex items-start gap-2 ${dark ? 'border-gray-700' : 'border-gray-50'}`}><AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" /><p className={`text-xs ${dark ? 'text-gray-300' : 'text-gray-600'}`}><strong className="text-red-500">{vencidas} alumno{vencidas > 1 ? 's' : ''}</strong> con colegiatura vencida</p></div>}
+                    {porVencer > 0 && <div className={`p-3 border-b flex items-start gap-2 ${dark ? 'border-gray-700' : 'border-gray-50'}`}><Clock className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" /><p className={`text-xs ${dark ? 'text-gray-300' : 'text-gray-600'}`}><strong className="text-amber-500">{porVencer} alumno{porVencer > 1 ? 's' : ''}</strong> por vencer esta semana</p></div>}
                     {vencidas === 0 && porVencer === 0 && <div className="p-4 text-center text-xs text-gray-400">Sin alertas pendientes ✅</div>}
                   </div>
                 </div>
@@ -827,17 +864,18 @@ export default function Admin() {
               <Lock className="w-4 h-4" />
             </button>
             <button onClick={() => {
-              exportCSV(students)
+              exportCSV(filtered)
               apiFetch('/api/audit/export-csv', {
                 method: 'POST',
-                body: JSON.stringify({ count: students.length }),
+                body: JSON.stringify({ count: filtered.length }),
               }).catch(() => {})
               showToast('Archivo CSV descargado')
-            }} className="hidden sm:flex items-center gap-1.5 text-blue-200/70 hover:text-white hover:bg-white/10 px-2.5 py-2 rounded-lg transition-all text-xs font-medium">
-              <Download className="w-3.5 h-3.5" /> CSV
+            }} className="flex items-center gap-1.5 text-blue-200/70 hover:text-white hover:bg-white/10 p-2 sm:px-2.5 sm:py-2 rounded-lg transition-all text-xs font-medium" title="Exportar CSV">
+              <Download className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+              <span className="hidden sm:inline">CSV</span>
             </button>
-            <div className="w-px h-6 bg-white/10 mx-1" />
-            <button onClick={logout} className="flex items-center gap-2 text-blue-200/70 hover:text-white text-sm transition-all duration-200 hover:bg-white/10 px-3 py-2 rounded-lg">
+            <div className="w-px h-6 bg-white/10 mx-0.5 sm:mx-1" />
+            <button onClick={logout} className="flex items-center gap-2 text-blue-200/70 hover:text-white text-sm transition-all duration-200 hover:bg-white/10 p-2 sm:px-3 sm:py-2 rounded-lg" title="Salir">
               <LogOut className="w-4 h-4" />
               <span className="hidden sm:inline font-medium">Salir</span>
             </button>
@@ -845,25 +883,27 @@ export default function Admin() {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-5 sm:space-y-6">
 
         {/* Welcome banner */}
-        <div className="rounded-2xl p-6 relative overflow-hidden" style={{ background: 'linear-gradient(135deg, #1e3166 0%, #243d80 50%, #1a5a2f 100%)' }}>
+        <div className="rounded-2xl p-5 sm:p-6 relative overflow-hidden shadow-sm" style={{ background: 'linear-gradient(135deg, #1e3166 0%, #243d80 50%, #1a5a2f 100%)' }}>
           <div className="absolute inset-0 opacity-[0.04]" style={{ backgroundImage: 'radial-gradient(circle, #fff 1px, transparent 1px)', backgroundSize: '20px 20px' }} />
-          <div className="relative flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div>
-              <h1 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">¡Bienvenido, Administrador!</h1>
-              <p className="text-blue-200/60 text-sm mt-1">Gestiona a los alumnos del Instituto Educativo Alegría desde este panel.</p>
+          <div className="relative flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
+            <div className="min-w-0">
+              <h1 className="text-lg sm:text-2xl font-extrabold text-white tracking-tight">¡Bienvenido, Administrador!</h1>
+              <p className="text-blue-200/70 text-xs sm:text-sm mt-1">Gestiona a los alumnos del Instituto Educativo Alegría desde este panel.</p>
             </div>
-            <div className="flex items-center gap-2 bg-white/10 rounded-xl px-4 py-2 backdrop-blur-sm border border-white/10">
-              <BookOpen className="w-4 h-4 text-green-300/80" />
-              <span className="text-white/80 text-sm font-medium">{total} alumnos registrados</span>
+            <div className="flex items-center gap-2 bg-white/10 rounded-xl px-3.5 py-2 backdrop-blur-sm border border-white/10 shrink-0">
+              <BookOpen className="w-4 h-4 text-green-300/90 shrink-0" />
+              <span className="text-white/90 text-xs sm:text-sm font-semibold">
+                {total} alumnos activos{egresadosCount > 0 ? ` · ${egresadosCount} egresados` : ''}
+              </span>
             </div>
           </div>
         </div>
 
-        {/* Tab Navigation */}
-        <div className={`flex gap-1 rounded-xl p-1 shadow-sm border overflow-x-auto no-scrollbar ${cardSurface}`}>
+        {/* Tab Navigation (no horizontal scroll) */}
+        <div className={`grid grid-cols-5 gap-1 rounded-2xl p-1.5 shadow-sm border ${cardSurface}`}>
           {[
             { id: 'alumnos', label: 'Alumnos', icon: Users },
             { id: 'reportes', label: 'Reportes', icon: BarChart3 },
@@ -872,43 +912,44 @@ export default function Admin() {
             { id: 'auditoria', label: 'Auditoría', icon: ShieldCheck },
           ].map(({ id, label, icon: Icon }) => (
             <button key={id} onClick={() => setTab(id)}
-              className={`shrink-0 sm:flex-1 flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-3 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-all ${tab === id
+              className={`min-w-0 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2 sm:py-2.5 px-1 sm:px-3 rounded-xl text-[10px] sm:text-sm font-semibold transition-all ${tab === id
                 ? 'bg-[#1e3166] text-white shadow-md'
-                : dark ? 'text-gray-400 hover:text-gray-200 hover:bg-gray-700/50' : 'text-gray-400 hover:text-gray-600 hover:bg-gray-50'
+                : dark ? 'text-gray-400 hover:text-gray-200 hover:bg-gray-700/50' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'
                 }`}>
-              <Icon className="w-4 h-4 shrink-0" /> {label}
+              <Icon className="w-4 h-4 shrink-0" />
+              <span className="truncate max-w-full">{label}</span>
             </button>
           ))}
         </div>
 
         {tab === 'alumnos' && (<>
           {/* Stats */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             {[
-              { label: 'Total alumnos', value: total, icon: Users, gradient: 'from-[#1e3166] to-[#2d4a9e]', ring: 'ring-blue-100', bg: dark ? 'bg-gray-800' : 'bg-blue-50/50', border: dark ? 'border-gray-700' : 'border-blue-100', valueColor: dark ? 'text-blue-300' : 'text-[#1e3166]' },
+              { label: 'Alumnos activos', value: total, icon: Users, gradient: 'from-[#1e3166] to-[#2d4a9e]', ring: 'ring-blue-100', bg: dark ? 'bg-gray-800' : 'bg-blue-50/50', border: dark ? 'border-gray-700' : 'border-blue-100', valueColor: dark ? 'text-blue-300' : 'text-[#1e3166]' },
               { label: 'Vigentes', value: vigentes, icon: CheckCircle, gradient: 'from-[#166534] to-[#22a84a]', ring: 'ring-green-100', bg: dark ? 'bg-gray-800' : 'bg-green-50/50', border: dark ? 'border-gray-700' : 'border-green-100', valueColor: dark ? 'text-green-400' : 'text-[#166534]' },
               { label: 'Por vencer', value: porVencer, icon: Clock, gradient: 'from-amber-600 to-amber-400', ring: 'ring-amber-100', bg: dark ? 'bg-gray-800' : 'bg-amber-50/50', border: dark ? 'border-gray-700' : 'border-amber-100', valueColor: dark ? 'text-amber-400' : 'text-amber-700' },
               { label: 'Vencidas', value: vencidas, icon: AlertCircle, gradient: 'from-red-600 to-red-400', ring: 'ring-red-100', bg: dark ? 'bg-gray-800' : 'bg-red-50/50', border: dark ? 'border-gray-700' : 'border-red-100', valueColor: dark ? 'text-red-400' : 'text-red-600' },
             ].map(({ label, value, icon: Icon, gradient, ring, bg: cardBg, border, valueColor }) => (
-              <div key={label} className={`${cardBg} border ${border} rounded-2xl p-5 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 group`}>
-                <div className="flex items-center justify-between mb-3">
-                  <p className={`text-xs font-semibold uppercase tracking-wider ${dark ? 'text-gray-400' : 'text-gray-500'}`}>{label}</p>
-                  <div className={`w-9 h-9 rounded-xl bg-gradient-to-br ${gradient} flex items-center justify-center shadow-md ${ring} ring-2 group-hover:scale-110 transition-transform duration-300`}>
+              <div key={label} className={`${cardBg} border ${border} rounded-2xl p-4 sm:p-5 min-w-0 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 group`}>
+                <div className="flex items-center justify-between gap-2 mb-2.5 sm:mb-3">
+                  <p className={`text-[11px] sm:text-xs font-semibold uppercase tracking-wider truncate ${dark ? 'text-gray-400' : 'text-gray-500'}`}>{label}</p>
+                  <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br ${gradient} flex items-center justify-center shadow-md ${ring} ring-2 shrink-0 group-hover:scale-110 transition-transform duration-300`}>
                     <Icon className="w-4 h-4 text-white" />
                   </div>
                 </div>
-                <p className={`text-4xl font-extrabold ${valueColor} tracking-tight`}>{value}</p>
-                {label === 'Total alumnos' && <p className="text-xs text-gray-400 mt-1">en todos los niveles</p>}
-                {label === 'Vigentes' && <p className="text-xs text-gray-400 mt-1">{total ? Math.round(vigentes / total * 100) : 0}% del total</p>}
-                {label === 'Por vencer' && porVencer > 0 && <p className="text-xs text-amber-500 mt-1 font-medium">⚠ Requieren atención</p>}
-                {label === 'Vencidas' && vencidas > 0 && <p className="text-xs text-red-500 mt-1 font-medium">⚠ Notificar familias</p>}
+                <p className={`text-2xl sm:text-4xl font-extrabold ${valueColor} tracking-tight`}>{value}</p>
+                {label === 'Alumnos activos' && <p className="text-[11px] sm:text-xs text-gray-400 mt-1 truncate">{egresadosCount > 0 ? `+ ${egresadosCount} egresados` : 'en todos los niveles'}</p>}
+                {label === 'Vigentes' && <p className="text-[11px] sm:text-xs text-gray-400 mt-1 truncate">{total ? Math.round(vigentes / total * 100) : 0}% del total</p>}
+                {label === 'Por vencer' && porVencer > 0 && <p className="text-[11px] sm:text-xs text-amber-500 mt-1 font-medium truncate">⚠ Requieren atención</p>}
+                {label === 'Vencidas' && vencidas > 0 && <p className="text-[11px] sm:text-xs text-red-500 mt-1 font-medium truncate">⚠ Notificar familias</p>}
               </div>
             ))}
           </div>
 
           {/* Toolbar */}
-          <div className={`rounded-2xl shadow-sm border p-4 flex flex-col sm:flex-row sm:flex-wrap gap-3 items-stretch sm:items-center ${cardSurface}`}>
-            <div className="relative w-full sm:flex-1 sm:min-w-[220px] group">
+          <div className={`rounded-2xl shadow-sm border p-3.5 sm:p-4 grid grid-cols-1 sm:grid-cols-2 lg:flex lg:items-center gap-3 ${cardSurface}`}>
+            <div className="relative sm:col-span-2 lg:flex-1 min-w-0 group">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-300 group-focus-within:text-[#1e3166] transition-colors" />
               <input
                 type="text" value={search} onChange={e => setSearch(e.target.value)}
@@ -917,19 +958,21 @@ export default function Admin() {
               />
             </div>
 
-            <div className="relative w-full sm:w-auto">
+            <div className="relative min-w-0">
               <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
               <select value={filterNivel} onChange={e => setFilterNivel(e.target.value)}
-                className={`w-full sm:w-auto pl-9 pr-8 py-2.5 rounded-xl border-2 text-sm outline-none transition-all appearance-none cursor-pointer ${inputSurface}`}>
-                <option value="all">Todos los niveles</option>
+                className={`w-full lg:w-auto pl-9 pr-8 py-2.5 rounded-xl border-2 text-sm outline-none transition-all appearance-none cursor-pointer ${inputSurface}`}>
+                <option value="active">Alumnos activos</option>
                 <option value="preescolar">Preescolar</option>
                 <option value="primaria">Primaria</option>
                 <option value="secundaria">Secundaria</option>
+                <option value="egresado">Egresados</option>
+                <option value="all">Todos (incl. egresados)</option>
               </select>
             </div>
 
             <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)}
-              className={`w-full sm:w-auto py-2.5 px-3 pr-8 rounded-xl border-2 text-sm outline-none transition-all appearance-none cursor-pointer ${inputSurface}`}>
+              className={`w-full lg:w-auto py-2.5 px-3 pr-8 rounded-xl border-2 text-sm outline-none transition-all appearance-none cursor-pointer ${inputSurface}`}>
               <option value="all">Todos los estados</option>
               <option value="VIGENTE">Vigente</option>
               <option value="POR VENCER">Por vencer</option>
@@ -938,7 +981,7 @@ export default function Admin() {
 
             <button
               onClick={() => setModalAdd(true)}
-              className="w-full sm:w-auto flex items-center justify-center gap-2 text-sm whitespace-nowrap sm:ml-auto text-white font-bold py-2.5 px-5 rounded-xl shadow-lg hover:shadow-xl transform hover:scale-[1.02] active:scale-[0.98] transition-all duration-200"
+              className="sm:col-span-2 lg:w-auto flex items-center justify-center gap-2 text-sm whitespace-nowrap lg:ml-auto text-white font-bold py-2.5 px-5 rounded-xl shadow-lg hover:shadow-xl transform hover:scale-[1.02] active:scale-[0.98] transition-all duration-200"
               style={{ background: 'linear-gradient(135deg, #1e3166 0%, #166534 100%)' }}
             >
               <Plus className="w-4 h-4" />
@@ -996,31 +1039,57 @@ export default function Admin() {
               })}
             </div>
 
-            {/* Desktop table */}
-            <div className="hidden md:block overflow-x-auto">
+            {/* Desktop table (fits cleanly without horizontal scroll) */}
+            <div className="hidden md:block">
               <table className="w-full text-sm">
                 <thead className={dark ? 'bg-gray-800/80 border-b border-gray-700' : 'bg-gradient-to-r from-gray-50 to-gray-50/80 border-b border-gray-100'}>
                   <tr>
-                    {[
-                      { label: 'Alumno', field: 'apellido' },
-                      { label: 'Nivel / Grado', field: 'nivel' },
-                      { label: 'Tutor', field: 'nombrePadre' },
-                      { label: 'Teléfono', field: null },
-                      { label: 'Último pago', field: 'ultimoPago' },
-                      { label: 'Estado', field: 'status' },
-                      { label: 'Acciones', field: null },
-                    ].map(({ label, field }) => (
-                      <th
-                        key={label}
-                        onClick={field ? () => toggleSort(field) : undefined}
-                        className={`text-left px-4 py-3 text-xs font-bold uppercase tracking-wide whitespace-nowrap ${dark ? 'text-gray-400' : 'text-gray-500'} ${field ? 'cursor-pointer hover:text-gray-700 select-none' : ''}`}
-                      >
-                        <span className="inline-flex items-center gap-1">
-                          {label}
-                          {field && <SortIcon field={field} sortField={sortField} sortAsc={sortAsc} />}
-                        </span>
-                      </th>
-                    ))}
+                    <th
+                      onClick={() => toggleSort('apellido')}
+                      className={`text-left px-3 lg:px-4 py-3 text-xs font-bold uppercase tracking-wide whitespace-nowrap cursor-pointer select-none ${dark ? 'text-gray-400 hover:text-gray-200' : 'text-gray-500 hover:text-gray-700'}`}
+                    >
+                      <span className="inline-flex items-center gap-1">
+                        Alumno <SortIcon field="apellido" sortField={sortField} sortAsc={sortAsc} />
+                      </span>
+                    </th>
+                    <th
+                      onClick={() => toggleSort('nivel')}
+                      className={`text-left px-3 lg:px-4 py-3 text-xs font-bold uppercase tracking-wide whitespace-nowrap cursor-pointer select-none ${dark ? 'text-gray-400 hover:text-gray-200' : 'text-gray-500 hover:text-gray-700'}`}
+                    >
+                      <span className="inline-flex items-center gap-1">
+                        Nivel / Grado <SortIcon field="nivel" sortField={sortField} sortAsc={sortAsc} />
+                      </span>
+                    </th>
+                    <th
+                      onClick={() => toggleSort('nombrePadre')}
+                      className={`hidden lg:table-cell text-left px-3 lg:px-4 py-3 text-xs font-bold uppercase tracking-wide whitespace-nowrap cursor-pointer select-none ${dark ? 'text-gray-400 hover:text-gray-200' : 'text-gray-500 hover:text-gray-700'}`}
+                    >
+                      <span className="inline-flex items-center gap-1">
+                        Tutor <SortIcon field="nombrePadre" sortField={sortField} sortAsc={sortAsc} />
+                      </span>
+                    </th>
+                    <th className={`hidden xl:table-cell text-left px-3 lg:px-4 py-3 text-xs font-bold uppercase tracking-wide whitespace-nowrap ${dark ? 'text-gray-400' : 'text-gray-500'}`}>
+                      Teléfono
+                    </th>
+                    <th
+                      onClick={() => toggleSort('ultimoPago')}
+                      className={`text-left px-3 lg:px-4 py-3 text-xs font-bold uppercase tracking-wide whitespace-nowrap cursor-pointer select-none ${dark ? 'text-gray-400 hover:text-gray-200' : 'text-gray-500 hover:text-gray-700'}`}
+                    >
+                      <span className="inline-flex items-center gap-1">
+                        Último pago <SortIcon field="ultimoPago" sortField={sortField} sortAsc={sortAsc} />
+                      </span>
+                    </th>
+                    <th
+                      onClick={() => toggleSort('status')}
+                      className={`text-left px-3 lg:px-4 py-3 text-xs font-bold uppercase tracking-wide whitespace-nowrap cursor-pointer select-none ${dark ? 'text-gray-400 hover:text-gray-200' : 'text-gray-500 hover:text-gray-700'}`}
+                    >
+                      <span className="inline-flex items-center gap-1">
+                        Estado <SortIcon field="status" sortField={sortField} sortAsc={sortAsc} />
+                      </span>
+                    </th>
+                    <th className={`text-left px-3 lg:px-4 py-3 text-xs font-bold uppercase tracking-wide whitespace-nowrap ${dark ? 'text-gray-400' : 'text-gray-500'}`}>
+                      Acciones
+                    </th>
                   </tr>
                 </thead>
                 <tbody className={dark ? 'divide-y divide-gray-700' : 'divide-y divide-gray-50'}>
@@ -1042,29 +1111,30 @@ export default function Admin() {
                     const st = getTuitionStatus(s.ultimoPago)
                     return (
                       <tr key={s.id} className={`${dark ? 'hover:bg-gray-700/50' : 'hover:bg-gray-50'} transition-colors`}>
-                        <td className="px-4 py-3">
-                          <p className={`font-semibold ${dark ? 'text-white' : 'text-gray-900'}`}>{s.nombre} {s.apellido}</p>
-                          <p className="text-xs text-gray-400">{s.matricula}</p>
+                        <td className="px-3 lg:px-4 py-3 max-w-[200px] lg:max-w-[240px]">
+                          <p className={`font-semibold truncate ${dark ? 'text-white' : 'text-gray-900'}`}>{s.nombre} {s.apellido}</p>
+                          <p className="text-xs text-gray-400 truncate">{s.matricula}</p>
+                          <p className="text-[11px] text-gray-400 truncate lg:hidden">{s.nombrePadre || s.nombreMadre || s.telefono}</p>
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-3 lg:px-4 py-3 whitespace-nowrap">
                           <span className={`inline-block text-xs px-2 py-0.5 rounded-full font-semibold ${NIVEL_COLORS[s.nivel] || 'bg-gray-100 text-gray-700'}`}>
                             {NIVEL_LABELS[s.nivel] || s.nivel}
                           </span>
                           <p className={`text-xs mt-0.5 ${dark ? 'text-gray-400' : 'text-gray-500'}`}>{s.grado} "{s.grupo}"</p>
                         </td>
-                        <td className="px-4 py-3">
-                          <p className={dark ? 'text-gray-300' : 'text-gray-700'}>{s.nombrePadre || s.nombreMadre || '—'}</p>
+                        <td className="hidden lg:table-cell px-3 lg:px-4 py-3 max-w-[160px]">
+                          <p className={`truncate ${dark ? 'text-gray-300' : 'text-gray-700'}`}>{s.nombrePadre || s.nombreMadre || '—'}</p>
                         </td>
-                        <td className={`px-4 py-3 ${dark ? 'text-gray-300' : 'text-gray-600'}`}>{s.telefono}</td>
-                        <td className={`px-4 py-3 whitespace-nowrap ${dark ? 'text-gray-300' : 'text-gray-600'}`}>{fmtDate(s.ultimoPago)}</td>
-                        <td className="px-4 py-3">
+                        <td className={`hidden xl:table-cell px-3 lg:px-4 py-3 whitespace-nowrap ${dark ? 'text-gray-300' : 'text-gray-600'}`}>{s.telefono}</td>
+                        <td className={`px-3 lg:px-4 py-3 whitespace-nowrap ${dark ? 'text-gray-300' : 'text-gray-600'}`}>{fmtDate(s.ultimoPago)}</td>
+                        <td className="px-3 lg:px-4 py-3 whitespace-nowrap">
                           <span className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full ${st.color}`}>
                             <span className={`w-1.5 h-1.5 rounded-full ${st.dot}`} />
                             {st.label}
                           </span>
                         </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-1">
+                        <td className="px-3 lg:px-4 py-3 whitespace-nowrap">
+                          <div className="flex items-center gap-0.5 lg:gap-1">
                             <button
                               onClick={() => setModalDetail(s)}
                               title="Ver detalle"
@@ -1109,8 +1179,8 @@ export default function Admin() {
               </table>
             </div>
             {filtered.length > 0 && (
-              <div className={`px-5 py-3.5 border-t text-xs text-gray-400 flex items-center justify-between ${dark ? 'border-gray-700 bg-gray-800/50' : 'border-gray-100 bg-gradient-to-r from-gray-50 to-white'}`}>
-                <span>Mostrando <strong className={dark ? 'text-gray-200' : 'text-gray-600'}>{filtered.length}</strong> de <strong className={dark ? 'text-gray-200' : 'text-gray-600'}>{total}</strong> alumnos</span>
+              <div className={`px-4 sm:px-5 py-3.5 border-t text-xs text-gray-400 flex flex-wrap items-center justify-between gap-2 ${dark ? 'border-gray-700 bg-gray-800/50' : 'border-gray-100 bg-gradient-to-r from-gray-50 to-white'}`}>
+                <span>Mostrando <strong className={dark ? 'text-gray-200' : 'text-gray-600'}>{filtered.length}</strong> de <strong className={dark ? 'text-gray-200' : 'text-gray-600'}>{students.length}</strong> registros</span>
                 <span className="text-[10px] text-gray-400">Instituto Educativo Alegría · Panel Admin</span>
               </div>
             )}
@@ -1122,34 +1192,67 @@ export default function Admin() {
           <div className="space-y-6">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className={`${cardSurface} rounded-2xl shadow-sm border p-6`}>
-                <h3 className={`font-bold text-sm mb-4 ${dark ? 'text-white' : 'text-gray-900'}`}>Alumnos por nivel</h3>
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className={`font-bold text-sm ${dark ? 'text-white' : 'text-gray-900'}`}>Alumnos activos por nivel</h3>
+                  {egresadosCount > 0 && (
+                    <span className="text-xs text-gray-400 font-medium">{egresadosCount} egresados excluidos</span>
+                  )}
+                </div>
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-6 sm:gap-8">
-                  <div className="relative w-36 h-36">
+                  <div className="relative w-36 h-36 shrink-0">
                     {(() => {
                       const { preescolar: pre, primaria: pri, secundaria: sec } = levelCounts
-                      const t = pre + pri + sec || 1
+                      const activeTotal = pre + pri + sec
+                      const t = activeTotal || 1
                       const p1 = (pre / t) * 100
                       const p2 = (pri / t) * 100
+                      const p3 = Math.max(0, 100 - p1 - p2)
                       return (
                         <svg viewBox="0 0 36 36" className="w-full h-full -rotate-90">
-                          <circle cx="18" cy="18" r="15.9" fill="none" stroke="#f9a8d4" strokeWidth="3" strokeDasharray={`${p1} ${100 - p1}`} strokeDashoffset="0" />
-                          <circle cx="18" cy="18" r="15.9" fill="none" stroke="#93c5fd" strokeWidth="3" strokeDasharray={`${p2} ${100 - p2}`} strokeDashoffset={`${-p1}`} />
-                          <circle cx="18" cy="18" r="15.9" fill="none" stroke="#6ee7b7" strokeWidth="3" strokeDasharray={`${100 - p1 - p2} ${p1 + p2}`} strokeDashoffset={`${-(p1 + p2)}`} />
-                          <text x="18" y="19" textAnchor="middle" className={`${dark ? 'fill-white' : 'fill-gray-800'} text-[6px] font-bold rotate-90 origin-center`}>{pre + pri + sec}</text>
+                          {activeTotal === 0 ? (
+                            <circle cx="18" cy="18" r="15.9" fill="none" stroke="#e5e7eb" strokeWidth="3.2" />
+                          ) : (
+                            <>
+                              <circle cx="18" cy="18" r="15.9" fill="none" stroke="#f472b6" strokeWidth="3.2" strokeDasharray={`${p1} ${100 - p1}`} strokeDashoffset="0" />
+                              <circle cx="18" cy="18" r="15.9" fill="none" stroke="#60a5fa" strokeWidth="3.2" strokeDasharray={`${p2} ${100 - p2}`} strokeDashoffset={`${-p1}`} />
+                              <circle cx="18" cy="18" r="15.9" fill="none" stroke="#34d399" strokeWidth="3.2" strokeDasharray={`${p3} ${100 - p3}`} strokeDashoffset={`${-(p1 + p2)}`} />
+                            </>
+                          )}
+                          <text x="18" y="19.5" textAnchor="middle" transform="rotate(90 18 18)" className={`${dark ? 'fill-white' : 'fill-gray-800'} text-[6px] font-extrabold`}>
+                            {activeTotal}
+                          </text>
                         </svg>
                       )
                     })()}
                   </div>
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-pink-300" /><span className={`text-sm ${dark ? 'text-gray-300' : 'text-gray-600'}`}>Preescolar ({levelCounts.preescolar})</span></div>
-                    <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-blue-300" /><span className={`text-sm ${dark ? 'text-gray-300' : 'text-gray-600'}`}>Primaria ({levelCounts.primaria})</span></div>
-                    <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-emerald-300" /><span className={`text-sm ${dark ? 'text-gray-300' : 'text-gray-600'}`}>Secundaria ({levelCounts.secundaria})</span></div>
+                  <div className="space-y-3 w-full sm:w-auto">
+                    {[
+                      { label: 'Preescolar', count: levelCounts.preescolar, dot: 'bg-pink-400' },
+                      { label: 'Primaria', count: levelCounts.primaria, dot: 'bg-blue-400' },
+                      { label: 'Secundaria', count: levelCounts.secundaria, dot: 'bg-emerald-400' },
+                    ].map(({ label, count, dot }) => {
+                      const pct = total ? Math.round((count / total) * 100) : 0
+                      return (
+                        <div key={label} className="flex items-center justify-between sm:justify-start gap-3">
+                          <div className="flex items-center gap-2">
+                            <span className={`w-3 h-3 rounded-full ${dot} shrink-0`} />
+                            <span className={`text-sm ${dark ? 'text-gray-300' : 'text-gray-600'}`}>{label}</span>
+                          </div>
+                          <span className={`text-sm font-bold ${dark ? 'text-white' : 'text-gray-900'}`}>
+                            {count} <span className="text-xs font-normal text-gray-400">({pct}%)</span>
+                          </span>
+                        </div>
+                      )
+                    })}
+                    {levelCounts.otros > 0 && (
+                      <p className="text-xs text-amber-500">Otros niveles sin clasificar: {levelCounts.otros}</p>
+                    )}
                   </div>
                 </div>
               </div>
 
               <div className={`${cardSurface} rounded-2xl shadow-sm border p-6`}>
-                <h3 className={`font-bold text-sm mb-4 ${dark ? 'text-white' : 'text-gray-900'}`}>Estado de colegiaturas</h3>
+                <h3 className={`font-bold text-sm mb-4 ${dark ? 'text-white' : 'text-gray-900'}`}>Estado de colegiaturas (activos)</h3>
                 <div className="space-y-4 mt-6">
                   {[
                     { label: 'Vigentes', value: vigentes, max: total, color: 'bg-green-500' },
@@ -1167,6 +1270,40 @@ export default function Admin() {
                     </div>
                   ))}
                 </div>
+              </div>
+            </div>
+
+            {/* Desglose por nivel y grado */}
+            <div className={`${cardSurface} rounded-2xl shadow-sm border p-6`}>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h3 className={`font-bold text-sm ${dark ? 'text-white' : 'text-gray-900'}`}>Desglose por nivel y grado</h3>
+                <span className="text-xs text-gray-400">Total activos: {total}</span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {[
+                  { key: 'preescolar', title: 'Preescolar', badge: 'bg-pink-100 text-pink-700' },
+                  { key: 'primaria', title: 'Primaria', badge: 'bg-blue-100 text-blue-700' },
+                  { key: 'secundaria', title: 'Secundaria', badge: 'bg-emerald-100 text-emerald-700' },
+                ].map(({ key, title, badge }) => (
+                  <div key={key} className={`rounded-xl p-4 border ${dark ? 'border-gray-700 bg-gray-900/40' : 'border-gray-100 bg-gray-50/70'}`}>
+                    <div className="flex items-center justify-between mb-3">
+                      <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${badge}`}>{title}</span>
+                      <span className={`text-sm font-extrabold ${dark ? 'text-white' : 'text-gray-900'}`}>{levelCounts[key]}</span>
+                    </div>
+                    {gradeBreakdown[key].length === 0 ? (
+                      <p className="text-xs text-gray-400">Sin alumnos registrados</p>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {gradeBreakdown[key].map(([grado, count]) => (
+                          <div key={grado} className="flex items-center justify-between text-xs">
+                            <span className={dark ? 'text-gray-300' : 'text-gray-600'}>{grado}</span>
+                            <span className={`font-bold ${dark ? 'text-white' : 'text-gray-800'}`}>{count}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
               </div>
             </div>
 

@@ -36,6 +36,7 @@ router.get('/pending', async (req, res) => {
     // Fetch all students and all recent notifications in just 2 queries (instead of N+1)
     const [students, recentNotifications] = await Promise.all([
       prisma.student.findMany({
+        where: { nivel: { not: 'egresado' } },
         select: {
           id: true,
           nombre: true,

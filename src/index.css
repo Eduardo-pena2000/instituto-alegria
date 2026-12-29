@@ -46,8 +46,8 @@
   100% { transform: scale(1); opacity: 1; }
 }
 @keyframes slideInRight {
-  from { transform: translateX(120%); opacity: 0; }
-  to { transform: translateX(0); opacity: 1; }
+  from { transform: translateY(20px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
 }
 @keyframes shakeX {
   0%, 100% { transform: translateX(0); }

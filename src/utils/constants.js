@@ -9,8 +9,18 @@ const BASE_RATES = {
 }
 
 export function getCurrentTuition(level) {
+  const key = (level || '').trim().toLowerCase()
+  if (key === 'egresado') {
+    return {
+      label: 'Egresado',
+      amount: 0,
+      display: '$0.00 MXN',
+      isLate: false,
+    }
+  }
+
   const day = new Date().getDate()
-  const rates = BASE_RATES[level] || BASE_RATES.primaria // fallback
+  const rates = BASE_RATES[key] || BASE_RATES.primaria // fallback
 
   let amount = rates.normal
   let isLate = false
