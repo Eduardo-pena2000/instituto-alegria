@@ -486,7 +486,7 @@ export default function SchoolStore({ nivel, studentName, studentId, cart, setCa
       <div className="flex gap-1 bg-white rounded-xl p-1 shadow-sm border border-gray-100">
         {[
           { id: 'uniformes', label: 'Uniformes', icon: Shirt },
-          { id: 'libros', label: 'Libros y Materiales', icon: BookOpen },
+          { id: 'libros', label: 'Libros y Cuotas', icon: BookOpen },
         ].map(({ id, label, icon: Icon }) => (
           <button
             key={id}

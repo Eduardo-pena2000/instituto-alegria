@@ -1,4 +1,4 @@
-/* ─── Requisitos del Ciclo Escolar por nivel ──────────────── */
+/* ─── Requisitos y Costos del Ciclo Escolar 2026–2027 por nivel ──────────────── */
 
 const UNIFORMES_OFICIALES = [
   { item: 'Alumnos (4 piezas): Playera polo, Playera cuello V, Pantalón de gala y Shorts', nota: '$500 – $700 c/u' },
@@ -10,36 +10,35 @@ export const REQUISITOS = {
   preescolar: {
     uniformes: UNIFORMES_OFICIALES,
     libros: [
-      { item: 'Libro de trabajo "Mis primeras letras" (proporcionado por la SEP)', nota: 'Gratuito' },
-      { item: 'Libro de trabajo "Pensamiento matemático"', nota: 'Gratuito' },
-      { item: 'Cuaderno de trabajo Alegría (se adquiere en la escuela)', nota: '$150 MXN' },
-      { item: 'Block de hojas blancas tamaño carta', cantidad: 2 },
-      { item: 'Caja de crayones gruesos (12 piezas)', cantidad: 2 },
-      { item: 'Plastilina (paquete de 10 barras)', cantidad: 1 },
+      { item: 'Inscripción Ciclo 2026–2027 (antes del 15 feb: $2,500.00)', nota: '$3,000.00' },
+      { item: 'Material Didáctico Anual', nota: '$2,000.00' },
+      { item: 'Paquete de Libros Preescolar', nota: '$4,950.00' },
+      { item: 'Paquete de Libretas Preescolar', nota: '$450.00' },
+      { item: 'Colegiatura Mensual', nota: '$1,500.00' },
+      { item: 'Cuota Anual Padres de Familia', nota: '$1,000.00' },
     ],
   },
   primaria: {
     uniformes: UNIFORMES_OFICIALES,
     libros: [
-      { item: 'Libros de texto gratuitos de la SEP (se entregan en la escuela)', nota: 'Gratuito' },
-      { item: 'Cuaderno profesional cuadrícula chica (Matemáticas)', cantidad: 2 },
-      { item: 'Cuaderno profesional raya (Español)', cantidad: 2 },
-      { item: 'Cuaderno profesional cuadrícula grande (Ciencias)', cantidad: 1 },
-      { item: 'Atlas de México (4° a 6°)', cantidad: 1, nota: 'Solo 4°-6°' },
-      { item: 'Diccionario escolar español', cantidad: 1 },
-      { item: 'Cuaderno de trabajo de inglés Alegría (se adquiere en la escuela)', nota: '$250 MXN' },
+      { item: 'Inscripción Ciclo 2026–2027 (antes del 15 feb: $2,500.00)', nota: '$3,000.00' },
+      { item: 'Material Didáctico Anual', nota: '$2,000.00' },
+      { item: 'Paquete de Libros Primaria', nota: '$5,950.00' },
+      { item: 'Paquete de Libretas Primaria', nota: '$850.00' },
+      { item: 'Colegiatura Mensual', nota: '$2,200.00' },
+      { item: 'Cuota Anual Padres de Familia', nota: '$1,000.00' },
     ],
   },
   secundaria: {
     uniformes: UNIFORMES_OFICIALES,
     libros: [
-      { item: 'Libros de texto gratuitos de la SEP (se entregan en la escuela)', nota: 'Gratuito' },
-      { item: 'Cuaderno profesional cuadrícula chica (Matemáticas)', cantidad: 2 },
-      { item: 'Cuaderno profesional raya (Español, Historia, FCyE)', cantidad: 3 },
-      { item: 'Cuaderno profesional cuadrícula grande (Ciencias / Física / Química)', cantidad: 2 },
-      { item: 'Calculadora científica', cantidad: 1 },
-      { item: 'Diccionario español e inglés-español', cantidad: 1 },
-      { item: 'Cuaderno de trabajo de inglés Alegría (se adquiere en la escuela)', nota: '$300 MXN' },
+      { item: 'Inscripción Ciclo 2026–2027 (antes del 15 feb: $2,500.00)', nota: '$3,000.00' },
+      { item: 'Material Didáctico Anual', nota: '$2,000.00' },
+      { item: 'Paquete de Libros 1° Secundaria', nota: '$6,900.00' },
+      { item: 'Paquete de Libros 2° y 3° Secundaria', nota: '$6,400.00' },
+      { item: 'Paquete de Libretas Secundaria', nota: '$850.00' },
+      { item: 'Colegiatura Mensual', nota: '$2,400.00' },
+      { item: 'Cuota Anual Padres de Familia', nota: '$1,000.00' },
     ],
   },
 }

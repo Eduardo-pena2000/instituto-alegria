@@ -118,42 +118,36 @@ export const UNIFORM_PRODUCTS = [
 ]
 
 /**
- * Catálogo de productos por nivel educativo (Uniformes, Libros y Materiales).
+ * Catálogo de productos por nivel educativo (Uniformes, Libros y Cuotas).
  * El campo `image` acepta emoji o ruta de imagen real (ej. '/uniformes/polo.jpg').
  */
 export const STORE_PRODUCTS = {
   preescolar: {
     uniformes: UNIFORM_PRODUCTS,
     libros: [
-      { id: 'pre-l1', name: 'Cuaderno de trabajo Alegría', price: 150, image: '📓' },
-      { id: 'pre-l2', name: 'Block de hojas blancas tamaño carta', price: 45, image: '📄' },
-      { id: 'pre-l3', name: 'Caja de crayones gruesos (12 pzas)', price: 65, image: '🖍️' },
-      { id: 'pre-l4', name: 'Plastilina (paquete 10 barras)', price: 55, image: '🎨' },
-      { id: 'pre-l5', name: 'Paquete de materiales básicos', price: 180, image: '✂️', description: 'Tijeras, pegamento, colores, etc.' },
+      { id: 'pre-libros', name: 'Paquete de Libros Preescolar', price: 4950, image: '📚', description: 'Ciclo Escolar 2026–2027' },
+      { id: 'pre-libretas', name: 'Paquete de Libretas Preescolar', price: 450, image: '📓', description: 'Ciclo Escolar 2026–2027' },
+      { id: 'pre-didactico', name: 'Material Didáctico Anual', price: 2000, image: '🎨', description: 'Cuota anual · Preescolar' },
+      { id: 'pre-cuota-padres', name: 'Cuota Anual Padres de Familia', price: 1000, image: '🏫', description: 'Ciclo Escolar 2026–2027' },
     ],
   },
   primaria: {
     uniformes: UNIFORM_PRODUCTS,
     libros: [
-      { id: 'pri-l1', name: 'Cuaderno de trabajo de inglés Alegría', price: 250, image: '📘' },
-      { id: 'pri-l2', name: 'Cuaderno profesional cuadrícula chica (×2)', price: 90, image: '📓' },
-      { id: 'pri-l3', name: 'Cuaderno profesional raya (×2)', price: 90, image: '📓' },
-      { id: 'pri-l4', name: 'Cuaderno profesional cuadrícula grande', price: 45, image: '📓' },
-      { id: 'pri-l5', name: 'Diccionario escolar español', price: 120, image: '📖' },
-      { id: 'pri-l6', name: 'Atlas de México (4° a 6°)', price: 85, image: '🗺️', note: 'Solo 4°-6°' },
-      { id: 'pri-l7', name: 'Paquete de materiales básicos', price: 220, image: '✂️', description: 'Colores, regla, escuadras, etc.' },
+      { id: 'pri-libros', name: 'Paquete de Libros Primaria', price: 5950, image: '📚', description: 'Ciclo Escolar 2026–2027' },
+      { id: 'pri-libretas', name: 'Paquete de Libretas Primaria', price: 850, image: '📓', description: 'Ciclo Escolar 2026–2027' },
+      { id: 'pri-didactico', name: 'Material Didáctico Anual', price: 2000, image: '📐', description: 'Cuota anual · Primaria' },
+      { id: 'pri-cuota-padres', name: 'Cuota Anual Padres de Familia', price: 1000, image: '🏫', description: 'Ciclo Escolar 2026–2027' },
     ],
   },
   secundaria: {
     uniformes: UNIFORM_PRODUCTS,
     libros: [
-      { id: 'sec-l1', name: 'Cuaderno de trabajo de inglés Alegría', price: 300, image: '📘' },
-      { id: 'sec-l2', name: 'Cuaderno profesional cuadrícula chica (×2)', price: 90, image: '📓' },
-      { id: 'sec-l3', name: 'Cuaderno profesional raya (×3)', price: 135, image: '📓' },
-      { id: 'sec-l4', name: 'Cuaderno profesional cuadrícula grande (×2)', price: 90, image: '📓' },
-      { id: 'sec-l5', name: 'Calculadora científica', price: 280, image: '🧮' },
-      { id: 'sec-l6', name: 'Diccionario español e inglés-español', price: 160, image: '📖' },
-      { id: 'sec-l7', name: 'Paquete de materiales básicos', price: 250, image: '✂️', description: 'Regla, escuadras, compás, etc.' },
+      { id: 'sec-libros-1', name: 'Paquete de Libros 1° Secundaria', price: 6900, image: '📚', description: 'Ciclo Escolar 2026–2027', note: 'Solo 1° grado' },
+      { id: 'sec-libros-23', name: 'Paquete de Libros 2° y 3° Secundaria', price: 6400, image: '📚', description: 'Ciclo Escolar 2026–2027', note: '2° y 3° grado' },
+      { id: 'sec-libretas', name: 'Paquete de Libretas Secundaria', price: 850, image: '📓', description: 'Ciclo Escolar 2026–2027' },
+      { id: 'sec-didactico', name: 'Material Didáctico Anual', price: 2000, image: '📐', description: 'Cuota anual · Secundaria' },
+      { id: 'sec-cuota-padres', name: 'Cuota Anual Padres de Familia', price: 1000, image: '🏫', description: 'Ciclo Escolar 2026–2027' },
     ],
   },
 }

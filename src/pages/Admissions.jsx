@@ -79,7 +79,7 @@ const docs = {
 const faqs = [
   {
     q: '¿Cuándo son las inscripciones?',
-    a: 'Las inscripciones para el ciclo 2025-2026 están abiertas de enero a junio. Te recomendamos inscribirte temprano ya que los lugares son limitados.',
+    a: 'El período de inscripciones para el ciclo escolar 2026–2027 inicia el 1° de febrero y cierra el 28 de febrero. Te recomendamos inscribirte antes del 15 de febrero para congelar los costos del ciclo 2025–2026, ya que los lugares son limitados.',
   },
   {
     q: '¿Tienen transporte escolar?',
@@ -91,7 +91,7 @@ const faqs = [
   },
   {
     q: '¿Cuánto cuesta la inscripción?',
-    a: 'El costo general de inscripción para cualquier nivel es de $3,000.00 MXN. Si pagas antes del 15 de febrero, obtienes un 20% de descuento pagando solo $2,400.00 MXN. Adicionalmente, existen cuotas para material didáctico, libros, libretas y asociación de padres.',
+    a: 'El costo de inscripción para el ciclo 2026–2027 es de $3,000.00 MXN para cualquier nivel. Si inscribes a tu hijo(a) antes del 15 de febrero, se congelan los costos del ciclo 2025–2026: inscripción en $2,500.00 MXN y uniformes desde $450.00 por pieza. Adicionalmente aplican cuotas de material didáctico anual ($2,000.00), libros, libretas y cuota de padres de familia ($1,000.00).',
   },
   {
     q: '¿Se puede visitar la escuela antes de inscribirse?',
@@ -103,9 +103,97 @@ const faqs = [
   },
 ]
 
+const COST_TABLES = {
+  '2026-2027': [
+    {
+      title: 'Preescolar',
+      border: 'border-pink-500',
+      rows: [
+        ['Inscripción', '$3,000.00'],
+        ['Mat. Didáctico Anual', '$2,000.00'],
+        ['Libros', '$4,950.00'],
+        ['Libretas', '$450.00'],
+        ['Colegiatura', '$1,500.00'],
+        ['Cuota Padres de Fam.', '$1,000.00'],
+        ['Uniformes', 'Pieza desde $500.00'],
+      ],
+    },
+    {
+      title: 'Primaria',
+      border: 'border-blue-500',
+      rows: [
+        ['Inscripción', '$3,000.00'],
+        ['Mat. Didáctico Anual', '$2,000.00'],
+        ['Libros', '$5,950.00'],
+        ['Libretas', '$850.00'],
+        ['Colegiatura', '$2,200.00'],
+        ['Cuota Padres de Fam.', '$1,000.00'],
+        ['Uniformes', 'Pieza desde $500.00'],
+      ],
+    },
+    {
+      title: 'Secundaria',
+      border: 'border-emerald-500',
+      rows: [
+        ['Inscripción', '$3,000.00'],
+        ['Mat. Didáctico Anual', '$2,000.00'],
+        ['Libros 1° Sec', '$6,900.00'],
+        ['Libros 2° y 3°', '$6,400.00'],
+        ['Libretas', '$850.00'],
+        ['Colegiatura', '$2,400.00'],
+        ['Cuota Padres de Fam.', '$1,000.00'],
+        ['Uniformes', 'Pieza desde $500.00'],
+      ],
+    },
+  ],
+  'promo-feb15': [
+    {
+      title: 'Preescolar',
+      border: 'border-pink-500',
+      rows: [
+        ['Inscripción', '$2,500.00'],
+        ['Mat. Didáctico Anual', '$2,000.00'],
+        ['Libretas', '$450.00'],
+        ['Libros', 'Ciclo 2026–2027 ($4,950.00)'],
+        ['Colegiatura', '$1,500.00'],
+        ['Cuota Padres de Fam.', '$1,000.00'],
+        ['Uniformes', 'Pieza desde $450.00'],
+      ],
+    },
+    {
+      title: 'Primaria',
+      border: 'border-blue-500',
+      rows: [
+        ['Inscripción', '$2,500.00'],
+        ['Mat. Didáctico Anual', '$2,000.00'],
+        ['Libros', 'Ciclo 2026–2027 ($5,950.00)'],
+        ['Libretas', '$850.00'],
+        ['Colegiatura', '$2,200.00'],
+        ['Cuota Padres de Fam.', '$1,000.00'],
+        ['Uniformes', 'Pieza desde $450.00'],
+      ],
+    },
+    {
+      title: 'Secundaria',
+      border: 'border-emerald-500',
+      rows: [
+        ['Inscripción', '$2,500.00'],
+        ['Mat. Didáctico Anual', '$2,000.00'],
+        ['Libros 1° Sec', 'Ciclo 2026–2027 ($6,900.00)'],
+        ['Libros 2° y 3°', 'Ciclo 2026–2027 ($6,400.00)'],
+        ['Libretas', '$850.00'],
+        ['Colegiatura', '$2,400.00'],
+        ['Cuota Padres de Fam.', '$1,000.00'],
+        ['Uniformes', 'Pieza desde $450.00'],
+      ],
+    },
+  ],
+}
+
 export default function Admissions() {
   const [openFaq, setOpenFaq] = useState(null)
   const [activeDoc, setActiveDoc] = useState('primaria')
+  const [costView, setCostView] = useState('2026-2027')
   const [formData, setFormData] = useState({
     parentName: '', childName: '', level: '', phone: '', email: '', message: ''
   })
@@ -148,7 +236,7 @@ export default function Admissions() {
     const nivelLabel = activeDoc.charAt(0).toUpperCase() + activeDoc.slice(1)
     const lines = [
       `INSTITUTO EDUCATIVO ALEGRÍA — DOCUMENTOS REQUERIDOS (${nivelLabel.toUpperCase()})`,
-      'Ciclo Escolar 2025-2026',
+      'Ciclo Escolar 2026-2027',
       '',
       ...docs[activeDoc].map((d, i) => `${i + 1}. ${d}`),
       '',
@@ -176,7 +264,7 @@ export default function Admissions() {
         <div className="absolute inset-0 opacity-[0.04]" style={{ backgroundImage: 'radial-gradient(circle, #ffffff 1.5px, transparent 1.5px)', backgroundSize: '28px 28px' }} />
         <div className="relative max-w-4xl mx-auto px-4 text-center">
           <div className="inline-flex items-center gap-2 bg-[#166534] text-white text-xs font-bold px-5 py-2 rounded-full mb-6 uppercase tracking-widest">
-            Ciclo 2025–2026 · Inscripciones abiertas
+            Ciclo 2026–2027 · Inscripciones abiertas
           </div>
           <h1 className="text-4xl md:text-5xl font-extrabold text-white mb-4">Proceso de Admisión</h1>
           <div className="w-16 h-1 bg-[#166534] rounded-full mx-auto mb-4" />
@@ -219,63 +307,67 @@ export default function Admissions() {
       <section className="py-20 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-10">
-            <h2 className="section-title">Costos y Fechas de Inscripción 2025-2026</h2>
-            <p className="section-subtitle">Conoce los costos y fechas importantes para asegurar el lugar de tu hijo(a).</p>
+            <h2 className="section-title">Costos y Fechas de Inscripción 2026 – 2027</h2>
+            <p className="section-subtitle">Conoce los costos vigentes y la promoción por inscripción anticipada en febrero.</p>
           </div>
-          
-          <div className="bg-blue-50/70 border border-blue-200/80 border-l-4 border-l-[#1e3166] p-5 sm:p-6 rounded-2xl mb-12 max-w-4xl mx-auto">
-            <h3 className="font-bold text-blue-900 text-lg mb-2">Aviso Importante</h3>
-            <ul className="list-disc pl-5 text-blue-800 space-y-1 text-sm leading-relaxed">
-              <li>El período de inscripciones se llevará a cabo del <strong>1 al 15 de Febrero</strong>.</li>
-              <li>Aprovecha un <strong>20% de descuento</strong> en inscripción ($2,400.00 en lugar de $3,000.00) pagando a más tardar el <strong>15 de Febrero</strong>.</li>
-              <li>La fecha límite para reinscripciones es el <strong>28 de Febrero</strong>.</li>
-              <li><em>Si para esa fecha no se han realizado los trámites correspondientes, el lugar podrá ser ocupado por un alumno de nuevo ingreso.</em></li>
+
+          <div className="bg-blue-50/70 border border-blue-200/80 border-l-4 border-l-[#1e3166] p-5 sm:p-6 rounded-2xl mb-10 max-w-4xl mx-auto">
+            <h3 className="font-bold text-blue-900 text-lg mb-2">Aviso: Febrero, Mes de las Inscripciones</h3>
+            <ul className="list-disc pl-5 text-blue-800 space-y-1.5 text-sm leading-relaxed">
+              <li>El período de inscripciones para el <strong>Ciclo Escolar 2026 – 2027</strong> inicia el <strong>1° de febrero</strong> y cierra el <strong>28 de febrero</strong>.</li>
+              <li><strong>Promoción antes del 15 de febrero:</strong> Si inscribes a tu hijo(a) antes del <strong>15 de febrero</strong>, se congelan los costos del ciclo 2025 – 2026 para el próximo ciclo 2026 – 2027 (<strong>Inscripción $2,500.00</strong> en lugar de $3,000.00 y <strong>Uniformes desde $450.00</strong> por pieza).</li>
+              <li>Nuestros alumnos tienen hasta el <strong>28 de febrero</strong> para realizar su reinscripción; <em>si para esa fecha no se han realizado los trámites correspondientes, su lugar podrá ser ocupado por un alumno de nuevo ingreso.</em></li>
             </ul>
           </div>
 
+          {/* Cost Toggle */}
+          <div className="flex flex-wrap gap-2 justify-center mb-10">
+            <button
+              type="button"
+              onClick={() => setCostView('2026-2027')}
+              className={`px-5 py-2.5 rounded-full text-sm font-semibold transition-all ${
+                costView === '2026-2027'
+                  ? 'bg-[#1e3166] text-white shadow-md'
+                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+              }`}
+            >
+              Ciclo 2026 – 2027 (Costos vigentes)
+            </button>
+            <button
+              type="button"
+              onClick={() => setCostView('promo-feb15')}
+              className={`px-5 py-2.5 rounded-full text-sm font-semibold transition-all ${
+                costView === 'promo-feb15'
+                  ? 'bg-[#166534] text-white shadow-md'
+                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+              }`}
+            >
+              Antes del 15 de Febrero (Costos congelados 2025–2026)
+            </button>
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto">
-            {/* Preescolar */}
-            <div className="card p-8 border-t-4 border-pink-500 flex flex-col">
-              <h3 className="text-2xl font-black text-gray-900 mb-6 text-center">Preescolar</h3>
-              <div className="space-y-4 flex-1 text-sm sm:text-base">
-                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Inscripción</span><span className="font-bold text-gray-900 shrink-0">$3,000.00</span></div>
-                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Colegiatura Mensual</span><span className="font-bold text-gray-900 shrink-0">$1,500.00</span></div>
-                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Cuota Anual Padres</span><span className="font-bold text-gray-900 shrink-0">$1,000.00</span></div>
-                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Mat. Didáctico Anual</span><span className="font-bold text-gray-900 shrink-0">$2,000.00</span></div>
-                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Libros</span><span className="font-bold text-gray-900 shrink-0">$4,950.00</span></div>
-                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Libretas</span><span className="font-bold text-gray-900 shrink-0">$850.00</span></div>
-                <div className="flex justify-between gap-3 pb-2"><span className="text-gray-600">Uniformes</span><span className="font-semibold text-primary-700 shrink-0 text-right">$500 – $700 c/u</span></div>
+            {COST_TABLES[costView].map(card => (
+              <div key={card.title} className={`card p-8 border-t-4 ${card.border} flex flex-col`}>
+                <h3 className="text-2xl font-black text-gray-900 mb-1 text-center">{card.title}</h3>
+                <p className="text-xs font-semibold text-gray-400 text-center uppercase tracking-wider mb-6">
+                  {costView === '2026-2027' ? 'Ciclo 2026 – 2027' : 'Promoción hasta 15 Feb'}
+                </p>
+                <div className="space-y-4 flex-1 text-sm sm:text-base">
+                  {card.rows.map(([label, val], idx) => (
+                    <div
+                      key={label}
+                      className={`flex justify-between gap-3 ${idx < card.rows.length - 1 ? 'border-b border-gray-100 pb-2' : 'pb-2'}`}
+                    >
+                      <span className="text-gray-600">{label}</span>
+                      <span className={`font-bold shrink-0 text-right ${label === 'Uniformes' ? 'text-primary-700' : 'text-gray-900'}`}>
+                        {val}
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
-
-            {/* Primaria */}
-            <div className="card p-8 border-t-4 border-blue-500 flex flex-col">
-              <h3 className="text-2xl font-black text-gray-900 mb-6 text-center">Primaria</h3>
-              <div className="space-y-4 flex-1 text-sm sm:text-base">
-                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Inscripción</span><span className="font-bold text-gray-900 shrink-0">$3,000.00</span></div>
-                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Colegiatura Mensual</span><span className="font-bold text-gray-900 shrink-0">$2,200.00</span></div>
-                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Cuota Anual Padres</span><span className="font-bold text-gray-900 shrink-0">$1,000.00</span></div>
-                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Mat. Didáctico Anual</span><span className="font-bold text-gray-900 shrink-0">$2,000.00</span></div>
-                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Libros</span><span className="font-bold text-gray-900 shrink-0">$5,950.00</span></div>
-                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Libretas</span><span className="font-bold text-gray-900 shrink-0">$850.00</span></div>
-                <div className="flex justify-between gap-3 pb-2"><span className="text-gray-600">Uniformes</span><span className="font-semibold text-primary-700 shrink-0 text-right">$500 – $700 c/u</span></div>
-              </div>
-            </div>
-
-            {/* Secundaria */}
-            <div className="card p-8 border-t-4 border-emerald-500 flex flex-col">
-              <h3 className="text-2xl font-black text-gray-900 mb-6 text-center">Secundaria</h3>
-              <div className="space-y-4 flex-1 text-sm sm:text-base">
-                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Inscripción</span><span className="font-bold text-gray-900 shrink-0">$3,000.00</span></div>
-                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Colegiatura Mensual</span><span className="font-bold text-gray-900 shrink-0">$2,400.00</span></div>
-                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Cuota Anual Padres</span><span className="font-bold text-gray-900 shrink-0">$1,000.00</span></div>
-                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Mat. Didáctico Anual</span><span className="font-bold text-gray-900 shrink-0">$2,000.00</span></div>
-                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Libros 1° Sec</span><span className="font-bold text-gray-900 shrink-0">$6,900.00</span></div>
-                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Libros 2° y 3° Sec</span><span className="font-bold text-gray-900 shrink-0">$6,400.00</span></div>
-                <div className="flex justify-between gap-3 border-b border-gray-100 pb-2"><span className="text-gray-600">Libretas</span><span className="font-bold text-gray-900 shrink-0">$850.00</span></div>
-                <div className="flex justify-between gap-3 pb-2"><span className="text-gray-600">Uniformes</span><span className="font-semibold text-primary-700 shrink-0 text-right">$500 – $700 c/u</span></div>
-              </div>
-            </div>
+            ))}
           </div>
         </div>
       </section>
@@ -326,16 +418,16 @@ export default function Admissions() {
       <section className="py-20">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-10">
-            <h2 className="section-title">Calendario Escolar 2025-2026</h2>
+            <h2 className="section-title">Calendario Escolar 2026-2027</h2>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {[
-              { month: 'Agosto 2025', event: 'Inicio de clases', color: 'border-blue-400' },
-              { month: 'Sep – Nov 2025', event: 'Primer trimestre', color: 'border-green-400' },
-              { month: 'Diciembre 2025', event: 'Vacaciones de invierno', color: 'border-gold-400' },
-              { month: 'Ene – Mar 2026', event: 'Segundo trimestre', color: 'border-purple-400' },
-              { month: 'Abril 2026', event: 'Vacaciones de primavera', color: 'border-pink-400' },
-              { month: 'Abr – Jun 2026', event: 'Tercer trimestre y clausura', color: 'border-primary-400' },
+              { month: '1° – 28 Febrero 2026', event: 'Inscripciones y reinscripciones (promoción hasta 15 feb)', color: 'border-amber-400' },
+              { month: 'Agosto 2026', event: 'Inicio de clases', color: 'border-blue-400' },
+              { month: 'Sep – Nov 2026', event: 'Primer trimestre', color: 'border-green-400' },
+              { month: 'Diciembre 2026', event: 'Vacaciones de invierno', color: 'border-gold-400' },
+              { month: 'Ene – Mar 2027', event: 'Segundo trimestre', color: 'border-purple-400' },
+              { month: 'Abr – Jun 2027', event: 'Tercer trimestre y clausura', color: 'border-primary-400' },
             ].map(({ month, event, color }) => (
               <div key={month} className={`card p-4 border-l-4 ${color} flex items-center gap-4`}>
                 <Calendar className="w-8 h-8 text-gray-400 shrink-0" />

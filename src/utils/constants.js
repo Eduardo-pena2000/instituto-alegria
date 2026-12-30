@@ -1,6 +1,6 @@
 /* ─── Shared Constants ─────────────────────────────────── */
 
-export const SCHOOL_CYCLE = '2025-2026'
+export const SCHOOL_CYCLE = '2026-2027'
 
 const BASE_RATES = {
   preescolar: { normal: 1500, late1: 1650, late2: 1800, label: 'Preescolar' },

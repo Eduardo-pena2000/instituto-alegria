@@ -333,7 +333,7 @@ function StudentModal({ student, onSave, onClose }) {
             <h3 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3">Datos del alumno</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="sm:col-span-2">
-                <Field form={form} set={set} label="Matrícula" name="matricula" required placeholder="IEA-2025-0001" />
+                <Field form={form} set={set} label="Matrícula" name="matricula" required placeholder="IEA-2026-0001" />
               </div>
               <Field form={form} set={set} label="Nombre" name="nombre" required placeholder="Nombre(s)" />
               <Field form={form} set={set} label="Apellidos" name="apellido" required placeholder="Apellido paterno y materno" />

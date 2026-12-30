@@ -120,7 +120,7 @@ function RequisitosSection({ nivel }) {
             <BookOpen className="w-4 h-4" /> Requisitos del Ciclo Escolar {SCHOOL_CYCLE}
           </h3>
           <p className="text-sm text-gray-500 mt-2">
-            Lista oficial de uniformes, libros y materiales para <strong>{getCurrentTuition(nivel).label}</strong>
+            Lista oficial de uniformes, libros y cuotas para <strong>{getCurrentTuition(nivel).label}</strong>
           </p>
         </div>
 
@@ -155,10 +155,10 @@ function RequisitosSection({ nivel }) {
           </div>
         )}
 
-        {/* Libros y Materiales */}
+        {/* Costos, libros y cuotas */}
         <div className="p-5">
           <h4 className="text-xs font-bold text-[#166534] uppercase tracking-widest flex items-center gap-2 mb-3">
-            <BookOpen className="w-4 h-4" /> Libros y materiales
+            <BookOpen className="w-4 h-4" /> Costos, libros y cuotas
           </h4>
           <div className="bg-green-50/50 rounded-xl border border-green-100/50 divide-y divide-green-100/50">
             {req.libros.map((l, i) => (
@@ -183,7 +183,7 @@ function RequisitosSection({ nivel }) {
             ))}
           </div>
           <p className="text-xs text-gray-400 mt-3 px-1">
-            Los libros de la SEP se entregan gratuitamente al inicio del ciclo escolar. Puedes adquirir uniformes y materiales en la pestaña Tienda Escolar.
+            Período de inscripciones y reinscripciones: 1° al 28 de febrero. Inscribiendo antes del 15 de febrero se congelan costos 2025–2026: Inscripción $2,500.00 y uniformes desde $450.00 por pieza.
           </p>
         </div>
       </div>

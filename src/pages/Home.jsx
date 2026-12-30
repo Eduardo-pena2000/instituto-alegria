@@ -83,7 +83,7 @@ export default function Home() {
             {/* Badge verde forestal sólido */}
             <div className="inline-flex items-center gap-2 bg-[#166534] text-white text-xs font-bold px-5 py-2.5 rounded-full mb-8 shadow-lg tracking-widest uppercase">
               <Sparkles className="w-3.5 h-3.5 shrink-0" />
-              Bilingüe · Ciclo 2025–2026 · Inscripciones abiertas
+              Bilingüe · Ciclo 2026–2027 · Inscripciones abiertas
             </div>
 
             {/* Título */}
@@ -265,7 +265,7 @@ export default function Home() {
             ¿Listo para inscribir a tu hijo?
           </h2>
           <p className="text-white/90 mb-8 text-lg">
-            Plazas limitadas para el ciclo 2025–2026. ¡No pierdas tu lugar!
+            Plazas limitadas para el ciclo 2026–2027. ¡No pierdas tu lugar!
           </p>
           <div className="flex flex-wrap gap-4 justify-center">
             <Link to="/admisiones" className="bg-white text-[#166534] hover:bg-gray-50 font-bold py-3 px-8 rounded-xl transition-colors shadow-lg">
