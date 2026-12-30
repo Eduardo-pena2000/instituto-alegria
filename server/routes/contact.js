@@ -5,11 +5,11 @@ import prisma from '../lib/prisma.js'
 const router = Router()
 
 const ContactSchema = z.object({
-  name: z.string().min(1).max(200),
-  email: z.string().email().max(100),
-  phone: z.string().max(30).optional().default(''),
-  subject: z.string().min(1).max(100),
-  message: z.string().min(1).max(2000),
+  name: z.string().trim().min(1).max(200),
+  email: z.string().trim().email().max(100),
+  phone: z.string().trim().max(30).optional().default(''),
+  subject: z.string().trim().min(1).max(100),
+  message: z.string().trim().min(1).max(2000),
 })
 
 // POST /api/contact

@@ -8,7 +8,7 @@ import {
 import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js'
 import { apiFetch } from '../utils/auth'
 import { stripePromise } from '../lib/stripe'
-import { getTuitionStatus, fmtDate, getNextDueDate, fmtDateObj } from '../utils/helpers'
+import { getTuitionStatus, fmtDate, getNextDueDate, fmtDateObj, localISODate } from '../utils/helpers'
 import { getCurrentTuition } from '../utils/constants'
 
 /* ─── Stripe Checkout Form ──────────────────────────── */
@@ -48,7 +48,7 @@ function CheckoutForm({ selected, tuition, onSuccess, onBack }) {
 
     if (paymentIntent && paymentIntent.status === 'succeeded') {
       let realFolio = 'PENDIENTE'
-      let nextUltimoPago = new Date().toISOString().split('T')[0]
+      let nextUltimoPago = localISODate()
       try {
         const res = await apiFetch('/api/payments/record', {
           method: 'POST',
@@ -213,7 +213,7 @@ export default function Payment() {
 
   const handlePaymentSuccess = (_stripePaymentId, realFolio, nextUltimoPago) => {
     idempotencyKeyRef.current = crypto.randomUUID()
-    setSelected(prev => ({ ...prev, ultimoPago: nextUltimoPago || new Date().toISOString().split('T')[0] }))
+    setSelected(prev => ({ ...prev, ultimoPago: nextUltimoPago || localISODate() }))
     setFolio(realFolio || 'PENDIENTE')
     setClientSecret(null)
     setStep(4)
@@ -319,7 +319,6 @@ export default function Payment() {
                       placeholder="Ingresa los 18 caracteres del CURP"
                       maxLength={18}
                       className="w-full pl-12 pr-4 py-4 rounded-xl bg-gray-50 border-2 border-gray-100 focus:border-[#1e3166] focus:bg-white text-base font-mono font-medium text-gray-800 outline-none transition-all placeholder:text-gray-300 placeholder:font-sans tracking-wider"
-                      autoFocus
                       required
                     />
                   </div>
@@ -552,7 +551,7 @@ export default function Payment() {
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-gray-400">Fecha</span>
-                <span className="font-medium text-gray-800">{fmtDate(new Date().toISOString().split('T')[0])}</span>
+                <span className="font-medium text-gray-800">{fmtDate(localISODate())}</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-gray-400">Estado</span>

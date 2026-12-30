@@ -1,6 +1,46 @@
 import './lib/env.js'
 import prisma from './lib/prisma.js'
 
+const PREESCOLAR_ORDER = ['Maternal', 'Kínder 1', 'Kínder 2', 'Kínder 3']
+
+function getNextGrade(nivel, grado) {
+  const cleanNivel = (nivel || '').trim().toLowerCase()
+  const cleanGrado = (grado || '').trim()
+
+  if (cleanNivel === 'egresado') return null
+
+  if (cleanNivel === 'preescolar') {
+    const idx = PREESCOLAR_ORDER.indexOf(cleanGrado)
+    if (idx !== -1) {
+      if (idx < PREESCOLAR_ORDER.length - 1) {
+        return { nivel: 'preescolar', grado: PREESCOLAR_ORDER[idx + 1] }
+      }
+      return { nivel: 'primaria', grado: '1°' }
+    }
+    const match = cleanGrado.match(/(\d+)/)
+    if (!match) return null
+    const num = parseInt(match[1], 10)
+    if (num >= 3) return { nivel: 'primaria', grado: '1°' }
+    return { nivel: 'preescolar', grado: `Kínder ${num + 1}` }
+  }
+
+  const match = cleanGrado.match(/(\d+)/)
+  if (!match) return null
+  const num = parseInt(match[1], 10)
+
+  if (cleanNivel === 'primaria') {
+    if (num >= 6) return { nivel: 'secundaria', grado: '1°' }
+    return { nivel: 'primaria', grado: `${num + 1}°` }
+  }
+
+  if (cleanNivel === 'secundaria') {
+    if (num >= 3) return { nivel: 'egresado', grado: 'egresado' }
+    return { nivel: 'secundaria', grado: `${num + 1}°` }
+  }
+
+  return null
+}
+
 async function main() {
   const students = await prisma.student.findMany()
   console.log(`Found ${students.length} students to process.`)
@@ -9,49 +49,24 @@ async function main() {
 
   for (const student of students) {
     const { id, nivel, grado, nombre, apellido } = student
-    
-    // Extract the number from the grade (e.g. "1°" -> 1, "2" -> 2)
-    const match = grado.match(/(\d+)/)
-    if (!match) {
-      console.log(`Skipping ${nombre} ${apellido} - unparseable grade: ${grado}`)
+    const next = getNextGrade(nivel, grado)
+
+    if (!next) {
+      if ((nivel || '').trim().toLowerCase() !== 'egresado') {
+        console.log(`Skipping ${nombre} ${apellido} - unparseable grade: ${nivel} ${grado}`)
+      }
       continue
     }
-    
-    let num = parseInt(match[1], 10)
-    let nextNivel = nivel
-    let nextGradoNum = num + 1
 
-    if (nivel === 'preescolar') {
-      if (num === 3) {
-        nextNivel = 'primaria'
-        nextGradoNum = 1
-      }
-    } else if (nivel === 'primaria') {
-      if (num === 6) {
-        nextNivel = 'secundaria'
-        nextGradoNum = 1
-      }
-    } else if (nivel === 'secundaria') {
-      if (num === 3) {
-        nextNivel = 'egresado'
-        nextGradoNum = 0
-      }
-    } else if (nivel === 'egresado') {
-        // already graduated
-        continue;
-    }
-
-    const nextGradoStr = nextGradoNum === 0 ? 'egresado' : `${nextGradoNum}°`
-
-    if (nextNivel !== nivel || nextGradoStr !== grado) {
+    if (next.nivel !== nivel || next.grado !== grado) {
       await prisma.student.update({
         where: { id },
         data: {
-          nivel: nextNivel,
-          grado: nextGradoStr
-        }
+          nivel: next.nivel,
+          grado: next.grado,
+        },
       })
-      console.log(`Promoted ${nombre} ${apellido}: ${nivel} ${grado} -> ${nextNivel} ${nextGradoStr}`)
+      console.log(`Promoted ${nombre} ${apellido}: ${nivel} ${grado} -> ${next.nivel} ${next.grado}`)
       updatedCount++
     }
   }

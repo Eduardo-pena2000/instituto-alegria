@@ -9,7 +9,6 @@ const levels = [
     emoji: '🌱',
     ages: '1 a 6 años',
     grades: 'Maternal, Kínder 1, 2 y 3',
-    img: 'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=800&q=80',
     color: 'from-pink-500 to-rose-500',
     bgLight: 'bg-pink-50',
     border: 'border-pink-300',
@@ -42,7 +41,6 @@ const levels = [
     emoji: '📚',
     ages: '6 a 12 años (cumplidos al 31 dic.)',
     grades: '1° a 6° grado',
-    img: 'https://images.unsplash.com/photo-1577896851231-70ef18881754?w=800&q=80',
     color: 'from-blue-500 to-indigo-500',
     bgLight: 'bg-blue-50',
     border: 'border-blue-300',
@@ -76,7 +74,6 @@ const levels = [
     emoji: '🎓',
     ages: '12 a 15 años (cumplidos al 31 dic.)',
     grades: '1° a 3° grado',
-    img: 'https://images.unsplash.com/photo-1509062522246-3755977927d7?w=800&q=80',
     color: 'from-green-500 to-emerald-500',
     bgLight: 'bg-green-50',
     border: 'border-green-300',
@@ -148,15 +145,39 @@ export default function Levels() {
               id={lvl.id}
               className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center"
             >
-              {/* Image side */}
+              {/* Visual card side */}
               <div className={i % 2 === 1 ? 'lg:order-2' : ''}>
-                <div className="relative rounded-2xl overflow-hidden shadow-2xl">
-                  <img src={lvl.img} alt={lvl.title} loading="lazy" className="w-full h-80 object-cover" />
-                  <div className={`absolute inset-0 bg-gradient-to-t ${lvl.color} opacity-30`} />
-                  <div className="absolute top-4 left-4">
-                    <span className={`${lvl.bgLight} ${lvl.textColor} font-bold text-sm px-3 py-1.5 rounded-full border ${lvl.border}`}>
+                <div className={`relative rounded-3xl overflow-hidden shadow-2xl bg-gradient-to-br ${lvl.color} p-8 sm:p-10 text-white min-h-[280px] flex flex-col justify-between`}>
+                  <div
+                    className="absolute inset-0 opacity-10"
+                    style={{ backgroundImage: 'radial-gradient(circle, #ffffff 1.5px, transparent 1.5px)', backgroundSize: '22px 22px' }}
+                  />
+                  <div className="relative flex items-center justify-between gap-3">
+                    <span className={`${lvl.bgLight} ${lvl.textColor} font-bold text-xs sm:text-sm px-3.5 py-1.5 rounded-full border ${lvl.border}`}>
                       {lvl.emoji} {lvl.grades}
                     </span>
+                    <span className="text-xs font-bold uppercase tracking-widest bg-white/20 px-3 py-1 rounded-full">
+                      {lvl.ages}
+                    </span>
+                  </div>
+                  <div className="relative my-6 flex items-center gap-4">
+                    <div className="w-16 h-16 rounded-2xl bg-white/20 backdrop-blur-sm border border-white/25 flex items-center justify-center text-4xl shrink-0">
+                      {lvl.emoji}
+                    </div>
+                    <div>
+                      <h3 className="text-3xl font-extrabold">{lvl.title}</h3>
+                      <p className="text-white/85 text-sm mt-0.5">Educación Bilingüe · SEP</p>
+                    </div>
+                  </div>
+                  <div className="relative grid grid-cols-2 gap-3 pt-4 border-t border-white/20 text-xs sm:text-sm">
+                    <div>
+                      <p className="text-white/75 text-xs">Horario</p>
+                      <p className="font-bold">{lvl.schedule}</p>
+                    </div>
+                    <div>
+                      <p className="text-white/75 text-xs">Colegiatura</p>
+                      <p className="font-bold">{lvl.tuition} MXN*</p>
+                    </div>
                   </div>
                 </div>
               </div>

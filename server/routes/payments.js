@@ -4,6 +4,7 @@ import { z } from 'zod'
 import prisma from '../lib/prisma.js'
 import stripe from '../lib/stripe.js'
 import { getCurrentTuition, calculateNextUltimoPago } from '../shared/tuition.js'
+import { localISODate } from '../shared/helpers.js'
 import { authenticateAdmin, authenticateAny } from '../middleware/auth.js'
 import { logAudit } from '../lib/audit.js'
 
@@ -121,7 +122,7 @@ router.post('/record', authenticateAny, async (req, res) => {
       return res.json({ ...existing, ultimoPago: student.ultimoPago })
     }
 
-    const today = new Date().toISOString().split('T')[0]
+    const today = localISODate()
     const folio = randomUUID().slice(0, 12).toUpperCase()
     const nextUltimoPago = calculateNextUltimoPago(student.ultimoPago)
     const paidAmountMxn = Math.round(paymentIntent.amount / 100)
@@ -175,7 +176,12 @@ router.post('/admin-record', authenticateAdmin, async (req, res) => {
       return res.status(404).json({ error: 'Alumno no encontrado' })
     }
 
-    const today = new Date().toISOString().split('T')[0]
+    const amount = getCurrentTuition(student.nivel)
+    if (amount <= 0) {
+      return res.status(400).json({ error: 'Este alumno no tiene colegiatura activa' })
+    }
+
+    const today = localISODate()
     const folio = randomUUID().slice(0, 12).toUpperCase()
     const nextUltimoPago = calculateNextUltimoPago(student.ultimoPago)
 
@@ -185,7 +191,7 @@ router.post('/admin-record', authenticateAdmin, async (req, res) => {
           studentId: student.id,
           studentName: `${student.nombre} ${student.apellido}`,
           nivel: student.nivel,
-          amount: getCurrentTuition(student.nivel),
+          amount,
           date: today,
           folio,
           stripePaymentId: null,

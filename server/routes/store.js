@@ -1,10 +1,11 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { authenticateAdmin, authenticateAny } from '../middleware/auth.js'
-import { STORE_PRODUCTS } from '../../src/utils/storeData.js'
+import { STORE_PRODUCTS, getProductPrice } from '../../src/utils/storeData.js'
 import stripe from '../lib/stripe.js'
 import prisma from '../lib/prisma.js'
 import { logAudit } from '../lib/audit.js'
+import { localISODate } from '../shared/helpers.js'
 
 const router = Router()
 
@@ -53,14 +54,24 @@ function buildVerifiedOrderItems(items) {
     if (!catalogProduct) {
       return { error: `Producto no encontrado: ${item.name || item.id}` }
     }
-    totalCents += Math.round(catalogProduct.price * 100) * item.qty
+
+    let resolvedSize = null
+    if (Array.isArray(catalogProduct.sizes) && catalogProduct.sizes.length > 0) {
+      if (!item.selectedSize || !catalogProduct.sizes.includes(item.selectedSize)) {
+        return { error: `Talla inválida para ${catalogProduct.name}` }
+      }
+      resolvedSize = item.selectedSize
+    }
+
+    const unitPrice = getProductPrice(catalogProduct, resolvedSize)
+    totalCents += Math.round(unitPrice * 100) * item.qty
     verifiedItems.push({
       id: catalogProduct.id,
       name: catalogProduct.name,
-      price: catalogProduct.price,
+      price: unitPrice,
       image: catalogProduct.image,
       qty: item.qty,
-      selectedSize: item.selectedSize || null,
+      selectedSize: resolvedSize,
     })
   }
 
@@ -196,7 +207,7 @@ router.post('/record-order', authenticateAny, async (req, res) => {
       return res.status(404).json({ error: 'Alumno no encontrado' })
     }
 
-    const today = new Date().toISOString().split('T')[0]
+    const today = localISODate()
 
     try {
       const order = await prisma.storeOrder.create({

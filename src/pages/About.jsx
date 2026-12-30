@@ -7,25 +7,25 @@ const team = [
     name: 'Lic. Patricia Flores',
     role: 'Directora General',
     desc: 'Más de 25 años en educación. Especialista en pedagogía y gestión escolar.',
-    img: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=300&q=80',
+    initials: 'PF',
   },
   {
     name: 'Mtro. Roberto Sánchez',
     role: 'Director Académico',
     desc: 'Maestro en Educación por la UNAM. Responsable del programa académico.',
-    img: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=300&q=80',
+    initials: 'RS',
   },
   {
     name: 'Lic. Laura Jiménez',
     role: 'Coordinadora de Preescolar',
     desc: 'Especialista en educación inicial y desarrollo infantil temprano.',
-    img: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=300&q=80',
+    initials: 'LJ',
   },
   {
     name: 'Mtro. Andrés López',
     role: 'Coordinador de Primaria',
     desc: 'Maestro certificado con experiencia en metodologías activas de aprendizaje.',
-    img: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&q=80',
+    initials: 'AL',
   },
 ]
 
@@ -58,10 +58,6 @@ export default function About() {
 
       {/* Hero */}
       <section className="relative py-24 overflow-hidden" style={{ background: 'linear-gradient(135deg, #0e1630 0%, #1e3166 55%, #0b2614 100%)' }}>
-        <div className="absolute inset-0 opacity-10" style={{
-          backgroundImage: "url('https://images.unsplash.com/photo-1509062522246-3755977927d7?w=1600&q=80')",
-          backgroundSize: 'cover', backgroundPosition: 'center'
-        }} />
         <div className="absolute left-0 top-0 h-full w-1.5 bg-[#166534]" />
         <div className="absolute inset-0 opacity-[0.04]" style={{ backgroundImage: 'radial-gradient(circle, #ffffff 1.5px, transparent 1.5px)', backgroundSize: '28px 28px' }} />
         <div className="relative max-w-4xl mx-auto px-4 text-center">
@@ -171,12 +167,11 @@ export default function About() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {team.map((member) => (
               <div key={member.name} className="card text-center overflow-hidden">
-                <img
-                  src={member.img}
-                  alt={member.name}
-                  loading="lazy"
-                  className="w-full h-48 object-cover object-top"
-                />
+                <div className="h-36 flex items-center justify-center relative" style={{ background: 'linear-gradient(135deg, #1e3166 0%, #166534 100%)' }}>
+                  <div className="w-20 h-20 rounded-full bg-white/15 border-2 border-white/30 flex items-center justify-center text-white text-2xl font-extrabold shadow-lg">
+                    {member.initials}
+                  </div>
+                </div>
                 <div className="p-5">
                   <h3 className="font-bold text-gray-900">{member.name}</h3>
                   <p className="text-primary-600 text-sm font-medium mt-0.5">{member.role}</p>

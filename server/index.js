@@ -11,6 +11,7 @@ import { z } from 'zod'
 import prisma from './lib/prisma.js'
 import stripe from './lib/stripe.js'
 import { getCurrentTuitionCents, calculateNextUltimoPago } from './shared/tuition.js'
+import { localISODate } from './shared/helpers.js'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { randomUUID } from 'crypto'
@@ -65,13 +66,19 @@ app.use(helmet({
       scriptSrc: ["'self'", "https://js.stripe.com"],
       styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
       fontSrc: ["'self'", "https://fonts.gstatic.com"],
-      imgSrc: ["'self'", "data:", "https://images.unsplash.com", "https://*.stripe.com"],
+      imgSrc: ["'self'", "data:", "https://*.stripe.com"],
       frameSrc: ["'self'", "https://js.stripe.com", "https://hooks.stripe.com", "https://www.google.com"],
       connectSrc,
     },
   },
+  frameguard: { action: 'deny' },
   crossOriginEmbedderPolicy: false,
 }))
+
+app.use((_req, res, next) => {
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
+  next()
+})
 
 // CORS — environment-driven origins (same-origin only in production if unset)
 const ALLOWED_ORIGINS = process.env.CORS_ORIGINS
@@ -154,7 +161,7 @@ app.post('/api/webhook', express.raw({ type: 'application/json' }), async (req, 
             if (existing) {
               console.log(`Webhook: Pago de colegiatura ya registrado (stripePaymentId: ${intent.id})`)
             } else {
-              const today = new Date().toISOString().split('T')[0]
+              const today = localISODate()
               const nextUltimoPago = calculateNextUltimoPago(student.ultimoPago)
               await prisma.$transaction([
                 prisma.payment.create({
@@ -208,7 +215,10 @@ app.use('/api/', (req, res, next) => {
 })
 
 // ── Rate limiters ──────────────────────────────────────────
-app.use('/api/auth/', authLimiter)
+app.use('/api/auth/admin/login', authLimiter)
+app.use('/api/auth/parent/login', authLimiter)
+app.use('/api/auth/admin/change-password', authLimiter)
+app.use('/api/auth/parent/change-pin', authLimiter)
 app.use('/api/contact/', contactLimiter)
 app.use('/api/create-payment-intent', paymentLimiter)
 app.use('/api/payments/record', paymentLimiter)
@@ -256,6 +266,9 @@ app.post('/api/create-payment-intent', authenticateAny, async (req, res) => {
 
     const fullName = `${student.nombre} ${student.apellido}`
     const cents = getCurrentTuitionCents(student.nivel)
+    if (cents <= 0) {
+      return res.status(400).json({ error: 'Este alumno no tiene colegiatura activa' })
+    }
     const stripeOptions = idempotencyKey ? { idempotencyKey } : undefined
 
     const paymentIntent = await stripe.paymentIntents.create({

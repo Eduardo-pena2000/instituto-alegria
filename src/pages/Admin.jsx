@@ -5,21 +5,13 @@ import {
   Eye, CheckCircle, AlertCircle, Clock, Filter, ChevronUp,
   ChevronDown, User, BookOpen, Lock,
   ShieldCheck, Users, AlertTriangle, Bell, Download,
-  MessageCircle, BarChart3, Calendar, Moon, Sun, Send, ArrowLeft
+  MessageCircle, BarChart3, Calendar, Moon, Sun, Send, ArrowLeft, ShoppingBag
 } from 'lucide-react'
 import { apiFetch } from '../utils/auth'
-import { getTuitionStatus, fmtDate, getNextDueDate } from '../utils/helpers'
+import { getTuitionStatus, fmtDate, getNextDueDate, localISODate } from '../utils/helpers'
 import { getCurrentTuition, NIVEL_LABELS, NIVEL_COLORS } from '../utils/constants'
 
 /* ─── Local Constants & Helpers ───────────────────────── */
-
-function localISODate() {
-  const d = new Date()
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
-}
 
 const GRADES_BY_LEVEL = {
   preescolar: ['Maternal', 'Kínder 1', 'Kínder 2', 'Kínder 3'],
@@ -79,7 +71,7 @@ function exportCSV(students) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `alumnos_iea_${new Date().toISOString().split('T')[0]}.csv`
+  a.download = `alumnos_iea_${localISODate()}.csv`
   a.click()
   URL.revokeObjectURL(url)
 }
@@ -153,7 +145,7 @@ function LoginScreen({ onLogin }) {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center overflow-hidden relative"
+    <div className="min-h-[100dvh] flex items-center justify-center overflow-hidden relative"
       style={{ background: 'linear-gradient(135deg, #080e1c 0%, #1e3166 45%, #0d3a1a 100%)' }}>
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         {[
@@ -190,7 +182,7 @@ function LoginScreen({ onLogin }) {
               <div className="relative group">
                 <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-300 group-focus-within:text-[#1e3166] transition-colors" />
                 <input type="text" value={user} onChange={e => { setUser(e.target.value); setErr('') }}
-                  className="w-full pl-11 pr-4 py-3 rounded-xl bg-gray-50 border-2 border-gray-100 focus:border-[#1e3166] focus:bg-white text-sm font-medium text-gray-800 outline-none transition-all placeholder:text-gray-300"
+                  className="w-full pl-11 pr-4 py-3 rounded-xl bg-gray-50 border-2 border-gray-100 focus:border-[#1e3166] focus:bg-white text-base sm:text-sm font-medium text-gray-800 outline-none transition-all placeholder:text-gray-300"
                   placeholder="Usuario" autoComplete="off" required />
               </div>
             </div>
@@ -199,7 +191,7 @@ function LoginScreen({ onLogin }) {
               <div className="relative group">
                 <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-300 group-focus-within:text-[#1e3166] transition-colors" />
                 <input type="password" value={pass} onChange={e => { setPass(e.target.value); setErr('') }}
-                  className="w-full pl-11 pr-4 py-3 rounded-xl bg-gray-50 border-2 border-gray-100 focus:border-[#1e3166] focus:bg-white text-sm font-medium text-gray-800 outline-none transition-all placeholder:text-gray-300"
+                  className="w-full pl-11 pr-4 py-3 rounded-xl bg-gray-50 border-2 border-gray-100 focus:border-[#1e3166] focus:bg-white text-base sm:text-sm font-medium text-gray-800 outline-none transition-all placeholder:text-gray-300"
                   placeholder="Contraseña" autoComplete="new-password" required />
               </div>
             </div>
@@ -326,7 +318,7 @@ function StudentModal({ student, onSave, onClose }) {
 
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-start justify-center p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl my-8">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl my-8 overflow-x-hidden">
         <div className="flex items-center justify-between p-6 border-b border-gray-100">
           <h2 className="text-lg font-bold text-gray-900">
             {isEditing ? 'Editar alumno' : 'Nuevo alumno'}
@@ -434,7 +426,7 @@ function StudentModal({ student, onSave, onClose }) {
 }
 
 /* ─── Modal detalle ─────────────────────────────────────────── */
-function DetailModal({ student, onClose, onEdit, onPay }) {
+function DetailModal({ student, onClose, onEdit, onPay, paying }) {
   const status = getTuitionStatus(student.ultimoPago)
   const [history, setHistory] = useState([])
   const [reminders, setReminders] = useState([])
@@ -461,7 +453,7 @@ function DetailModal({ student, onClose, onEdit, onPay }) {
 
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-start justify-center p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl my-8">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl my-8 overflow-x-hidden">
         <div className="flex items-center justify-between p-6 border-b border-gray-100">
           <div>
             <h2 className="text-lg font-bold text-gray-900">{student.nombre} {student.apellido}</h2>
@@ -482,8 +474,8 @@ function DetailModal({ student, onClose, onEdit, onPay }) {
               <p className="text-xs opacity-75">Último pago: {fmtDate(student.ultimoPago)}</p>
             </div>
             {status.label !== 'VIGENTE' && (
-              <button onClick={onPay} className="ml-auto btn-primary text-xs py-1.5 px-4">
-                Registrar pago
+              <button onClick={onPay} disabled={paying} className="ml-auto btn-primary text-xs py-1.5 px-4 disabled:opacity-50">
+                {paying ? 'Registrando...' : 'Registrar pago'}
               </button>
             )}
           </div>
@@ -557,8 +549,8 @@ function DetailModal({ student, onClose, onEdit, onPay }) {
           <button onClick={onEdit} className="btn-outline flex items-center gap-2 text-sm">
             <Edit2 className="w-4 h-4" /> Editar
           </button>
-          <button onClick={onPay} className="btn-primary flex items-center gap-2 text-sm">
-            <CreditCard className="w-4 h-4" /> Registrar pago
+          <button onClick={onPay} disabled={paying} className="btn-primary flex items-center gap-2 text-sm disabled:opacity-50">
+            <CreditCard className="w-4 h-4" /> {paying ? 'Registrando...' : 'Registrar pago'}
           </button>
         </div>
       </div>
@@ -567,10 +559,10 @@ function DetailModal({ student, onClose, onEdit, onPay }) {
 }
 
 /* ─── Confirmación eliminar ─────────────────────────────────────────── */
-function DeleteModal({ student, onConfirm, onClose }) {
+function DeleteModal({ student, onConfirm, onClose, deleting }) {
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center overflow-x-hidden">
         <div className="w-14 h-14 bg-red-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
           <AlertTriangle className="w-7 h-7 text-red-600" />
         </div>
@@ -579,12 +571,13 @@ function DeleteModal({ student, onConfirm, onClose }) {
           Se eliminará el registro de <strong>{student.nombre} {student.apellido}</strong>. Esta acción no se puede deshacer.
         </p>
         <div className="flex gap-3">
-          <button onClick={onClose} className="btn-outline flex-1">Cancelar</button>
+          <button onClick={onClose} disabled={deleting} className="btn-outline flex-1 disabled:opacity-50">Cancelar</button>
           <button
             onClick={onConfirm}
-            className="flex-1 bg-red-600 hover:bg-red-700 text-white font-semibold py-2.5 px-4 rounded-xl transition-colors"
+            disabled={deleting}
+            className="flex-1 bg-red-600 hover:bg-red-700 text-white font-semibold py-2.5 px-4 rounded-xl transition-colors disabled:opacity-50"
           >
-            Eliminar
+            {deleting ? 'Eliminando...' : 'Eliminar'}
           </button>
         </div>
       </div>
@@ -641,7 +634,7 @@ function ChangePasswordModal({ onClose, showToast }) {
 
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 overflow-x-hidden">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-bold text-gray-900">Cambiar Contraseña</h2>
           <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-lg"><X className="w-4 h-4" /></button>
@@ -650,12 +643,12 @@ function ChangePasswordModal({ onClose, showToast }) {
           <div>
             <label className="block text-xs font-bold text-gray-500 uppercase mb-2">Contraseña Actual</label>
             <input type="password" value={current} onChange={e => setCurrent(e.target.value)} required
-              className="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 focus:border-[#1e3166] text-sm outline-none" />
+              className="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 focus:border-[#1e3166] text-base sm:text-sm outline-none" />
           </div>
           <div>
             <label className="block text-xs font-bold text-gray-500 uppercase mb-2">Nueva Contraseña</label>
             <input type="password" value={newPass} onChange={e => setNewPass(e.target.value)} required minLength={8}
-              className="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 focus:border-[#1e3166] text-sm outline-none" />
+              className="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 focus:border-[#1e3166] text-base sm:text-sm outline-none" />
           </div>
           <button type="submit" disabled={loading}
             className="w-full py-2.5 rounded-xl text-white font-bold text-sm bg-[#1e3166] hover:bg-[#162550] transition-colors disabled:opacity-50">
@@ -690,15 +683,32 @@ export default function Admin() {
   const [tab, setTab] = useState('alumnos')
   const [showNotif, setShowNotif] = useState(false)
   const [paymentHistory, setPaymentHistory] = useState([])
+  const [storeOrders, setStoreOrders] = useState([])
   const [notifications, setNotifications] = useState([])
   const [auditLogs, setAuditLogs] = useState([])
   const [remindersEnabled, setRemindersEnabled] = useState(false)
   const [sendingReminders, setSendingReminders] = useState(false)
+  const [payingId, setPayingId] = useState(null)
+  const [deleting, setDeleting] = useState(false)
   const toastTimerRef = useRef(null)
 
   useEffect(() => {
     localStorage.setItem('iea_admin_dark', dark ? '1' : '0')
   }, [dark])
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key !== 'Escape') return
+      setModalAdd(false)
+      setModalEdit(null)
+      setModalDetail(null)
+      setModalDelete(null)
+      setModalPassword(false)
+      setShowNotif(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   useEffect(() => {
     return () => {
@@ -726,15 +736,17 @@ export default function Admin() {
     setLoadingData(true)
     const load = async () => {
       try {
-        const [studRes, payRes, notifRes, auditRes, statusRes] = await Promise.all([
+        const [studRes, payRes, ordersRes, notifRes, auditRes, statusRes] = await Promise.all([
           apiFetch('/api/students'),
           apiFetch('/api/payments'),
+          apiFetch('/api/store/orders'),
           apiFetch('/api/notifications'),
           apiFetch('/api/audit'),
           apiFetch('/api/notifications/status'),
         ])
         if (studRes.ok) setStudents(await studRes.json())
         if (payRes.ok) setPaymentHistory(await payRes.json())
+        if (ordersRes.ok) setStoreOrders(await ordersRes.json())
         if (notifRes.ok) setNotifications(await notifRes.json())
         if (auditRes.ok) setAuditLogs(await auditRes.json())
         if (statusRes.ok) {
@@ -880,13 +892,14 @@ export default function Admin() {
     setAuth(false)
     setStudents([])
     setPaymentHistory([])
+    setStoreOrders([])
     setNotifications([])
     setAuditLogs([])
   }
 
   if (checkingAuth) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+      <div className="min-h-[100dvh] flex items-center justify-center bg-gray-50">
         <div className="w-10 h-10 rounded-full border-4 border-gray-200 border-t-[#1e3166] animate-spin" />
       </div>
     )
@@ -948,6 +961,8 @@ export default function Admin() {
   }
 
   const deleteStudent = async (id) => {
+    if (deleting) return
+    setDeleting(true)
     try {
       const res = await apiFetch(`/api/students/${id}`, { method: 'DELETE' })
       if (res.ok) {
@@ -960,10 +975,14 @@ export default function Admin() {
       }
     } catch {
       showToast('Error de conexión', 'error')
+    } finally {
+      setDeleting(false)
     }
   }
 
   const registerPayment = async (id) => {
+    if (payingId) return
+    setPayingId(id)
     try {
       const res = await apiFetch('/api/payments/admin-record', {
         method: 'POST',
@@ -971,13 +990,34 @@ export default function Admin() {
       })
       if (res.ok) {
         const payment = await res.json()
-        const newUltimoPago = payment.ultimoPago || new Date().toISOString().split('T')[0]
+        const newUltimoPago = payment.ultimoPago || localISODate()
         setStudents(prev => prev.map(s => s.id === id ? { ...s, ultimoPago: newUltimoPago } : s))
         setModalDetail(prev => prev ? { ...prev, ultimoPago: newUltimoPago } : null)
         setPaymentHistory(prev => [payment, ...prev])
         showToast('Pago registrado — colegiatura VIGENTE')
       } else {
-        showToast('Error al registrar pago', 'error')
+        const err = await res.json().catch(() => ({}))
+        showToast(err.error || 'Error al registrar pago', 'error')
+      }
+    } catch {
+      showToast('Error de conexión', 'error')
+    } finally {
+      setPayingId(null)
+    }
+  }
+
+  const updateOrderStatus = async (orderId, newStatus) => {
+    try {
+      const res = await apiFetch(`/api/store/orders/${orderId}/status`, {
+        method: 'PUT',
+        body: JSON.stringify({ status: newStatus }),
+      })
+      if (res.ok) {
+        const updated = await res.json()
+        setStoreOrders(prev => prev.map(o => o.id === orderId ? updated : o))
+        showToast('Estado del pedido actualizado')
+      } else {
+        showToast('Error al actualizar pedido', 'error')
       }
     } catch {
       showToast('Error de conexión', 'error')
@@ -992,7 +1032,7 @@ export default function Admin() {
     : 'bg-gray-50 border-gray-100 text-gray-800 placeholder:text-gray-300 focus:border-[#1e3166] focus:bg-white'
 
   return (
-    <div className={`min-h-screen w-full max-w-full overflow-x-clip ${bg} transition-colors duration-300`}>
+    <div className={`min-h-[100dvh] w-full max-w-full overflow-x-clip ${bg} transition-colors duration-300`}>
       {/* Top bar */}
       <header className="sticky top-0 z-40 w-full shadow-xl" style={{ background: 'linear-gradient(135deg, #0e1630 0%, #1e3166 60%, #132a14 100%)' }}>
         <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: 'radial-gradient(circle, #ffffff 1px, transparent 1px)', backgroundSize: '20px 20px' }} />
@@ -1122,14 +1162,14 @@ export default function Admin() {
               <input
                 type="text" value={search} onChange={e => setSearch(e.target.value)}
                 placeholder="Buscar por nombre, matrícula, teléfono o correo..."
-                className={`w-full pl-10 pr-4 py-2.5 rounded-xl border-2 text-sm outline-none transition-all ${inputSurface}`}
+                className={`w-full pl-10 pr-4 py-2.5 rounded-xl border-2 text-base sm:text-sm outline-none transition-all ${inputSurface}`}
               />
             </div>
 
             <div className="relative min-w-0">
               <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
               <select value={filterNivel} onChange={e => setFilterNivel(e.target.value)}
-                className={`w-full lg:w-auto pl-9 pr-8 py-2.5 rounded-xl border-2 text-sm outline-none transition-all appearance-none cursor-pointer ${inputSurface}`}>
+                className={`w-full lg:w-auto pl-9 pr-8 py-2.5 rounded-xl border-2 text-base sm:text-sm outline-none transition-all appearance-none cursor-pointer ${inputSurface}`}>
                 <option value="active">Alumnos activos</option>
                 <option value="preescolar">Preescolar</option>
                 <option value="primaria">Primaria</option>
@@ -1140,7 +1180,7 @@ export default function Admin() {
             </div>
 
             <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)}
-              className={`w-full lg:w-auto py-2.5 px-3 pr-8 rounded-xl border-2 text-sm outline-none transition-all appearance-none cursor-pointer ${inputSurface}`}>
+              className={`w-full lg:w-auto py-2.5 px-3 pr-8 rounded-xl border-2 text-base sm:text-sm outline-none transition-all appearance-none cursor-pointer ${inputSurface}`}>
               <option value="all">Todos los estados</option>
               <option value="VIGENTE">Vigente</option>
               <option value="POR VENCER">Por vencer</option>
@@ -1198,7 +1238,7 @@ export default function Admin() {
                     <div className="flex items-center gap-1 pt-1">
                       <button onClick={() => setModalDetail(s)} className="flex-1 py-2 rounded-lg bg-blue-50 text-blue-700 text-xs font-semibold flex items-center justify-center gap-1"><Eye className="w-3.5 h-3.5" /> Ver</button>
                       <button onClick={() => setModalEdit(s)} className="p-2 rounded-lg bg-indigo-50 text-indigo-700" title="Editar"><Edit2 className="w-3.5 h-3.5" /></button>
-                      <button onClick={() => registerPayment(s.id)} className="p-2 rounded-lg bg-green-50 text-green-700" title="Registrar pago"><CreditCard className="w-3.5 h-3.5" /></button>
+                      <button onClick={() => registerPayment(s.id)} disabled={payingId === s.id} className="p-2 rounded-lg bg-green-50 text-green-700 disabled:opacity-50" title="Registrar pago"><CreditCard className="w-3.5 h-3.5" /></button>
                       <button onClick={() => sendWhatsApp(s)} className="p-2 rounded-lg bg-emerald-50 text-emerald-700" title="WhatsApp"><MessageCircle className="w-3.5 h-3.5" /></button>
                       <button onClick={() => setModalDelete(s)} className="p-2 rounded-lg bg-red-50 text-red-700" title="Eliminar"><Trash2 className="w-3.5 h-3.5" /></button>
                     </div>
@@ -1207,8 +1247,8 @@ export default function Admin() {
               })}
             </div>
 
-            {/* Desktop table (fits cleanly without horizontal scroll) */}
-            <div className="hidden md:block">
+            {/* Desktop table (fits cleanly with horizontal fallback on tablets) */}
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className={dark ? 'bg-gray-800/80 border-b border-gray-700' : 'bg-gradient-to-r from-gray-50 to-gray-50/80 border-b border-gray-100'}>
                   <tr>
@@ -1319,8 +1359,9 @@ export default function Admin() {
                             </button>
                             <button
                               onClick={() => registerPayment(s.id)}
+                              disabled={payingId === s.id}
                               title="Registrar pago"
-                              className="p-1.5 hover:bg-green-50 text-gray-400 hover:text-green-600 rounded-lg transition-colors"
+                              className="p-1.5 hover:bg-green-50 text-gray-400 hover:text-green-600 rounded-lg transition-colors disabled:opacity-50"
                             >
                               <CreditCard className="w-4 h-4" />
                             </button>
@@ -1504,16 +1545,62 @@ export default function Admin() {
                   <div className="space-y-2 max-h-64 overflow-y-auto">
                     {paymentHistory.slice(0, 10).map(p => (
                       <div key={p.id} className={`flex items-center justify-between p-3 rounded-xl ${dark ? 'bg-gray-700/50' : 'bg-gray-50'}`}>
-                        <div>
-                          <p className={`font-semibold text-sm ${dark ? 'text-white' : 'text-gray-900'}`}>{p.studentName}</p>
-                          <p className="text-xs text-gray-400">{fmtDate(p.date)} · Folio #{p.folio}</p>
+                        <div className="min-w-0 pr-2">
+                          <p className={`font-semibold text-sm truncate ${dark ? 'text-white' : 'text-gray-900'}`}>{p.studentName}</p>
+                          <p className="text-xs text-gray-400 truncate">{fmtDate(p.date)} · Folio #{p.folio}</p>
                         </div>
-                        <span className="font-bold text-sm text-[#166534]">${p.amount?.toLocaleString()}</span>
+                        <span className="font-bold text-sm text-[#166534] shrink-0">${p.amount?.toLocaleString()}</span>
                       </div>
                     ))}
                   </div>
                 )}
               </div>
+            </div>
+
+            {/* Pedidos de Tienda (Uniformes y Libros) */}
+            <div className={`${cardSurface} rounded-2xl shadow-sm border p-6`}>
+              <div className="flex items-center justify-between gap-2 mb-4">
+                <h3 className={`font-bold text-sm flex items-center gap-2 ${dark ? 'text-white' : 'text-gray-900'}`}>
+                  <ShoppingBag className="w-4 h-4 text-[#166534]" />
+                  Pedidos de Tienda (Uniformes y Libros)
+                </h3>
+                <span className="text-xs text-gray-400">{storeOrders.length} pedidos</span>
+              </div>
+              {storeOrders.length === 0 ? (
+                <p className="text-center text-sm text-gray-400 py-6">No hay pedidos de tienda registrados aún</p>
+              ) : (
+                <div className="space-y-3 max-h-80 overflow-y-auto">
+                  {storeOrders.slice(0, 30).map(order => {
+                    const itemsList = Array.isArray(order.items) ? order.items : []
+                    return (
+                      <div key={order.id} className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border ${dark ? 'border-gray-700 bg-gray-900/40' : 'border-gray-100 bg-gray-50/70'}`}>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className={`font-semibold text-sm truncate ${dark ? 'text-white' : 'text-gray-900'}`}>{order.studentName}</p>
+                            <span className="text-xs font-mono text-gray-400">#{order.id.slice(0, 8).toUpperCase()}</span>
+                          </div>
+                          <p className="text-xs text-gray-400 mt-0.5 break-words">
+                            {itemsList.map(i => `${i.name}${i.selectedSize ? ` (${i.selectedSize})` : ''} ×${i.qty}`).join(', ') || 'Artículos'}
+                          </p>
+                          <p className="text-[11px] text-gray-400 mt-0.5">{fmtDate(order.date)}</p>
+                        </div>
+                        <div className="flex items-center gap-3 shrink-0">
+                          <span className="font-bold text-sm text-[#166534]">${((order.totalCents || 0) / 100).toLocaleString()}</span>
+                          <select
+                            value={order.status}
+                            onChange={e => updateOrderStatus(order.id, e.target.value)}
+                            className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold outline-none ${inputSurface}`}
+                          >
+                            <option value="pending">Pendiente</option>
+                            <option value="delivered">Entregado</option>
+                            <option value="cancelled">Cancelado</option>
+                          </select>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -1539,8 +1626,8 @@ export default function Admin() {
                     )}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className={`font-semibold text-sm ${dark ? 'text-white' : 'text-gray-900'}`}>{s.nombre} {s.apellido}</p>
-                    <p className="text-xs text-gray-400">{NIVEL_LABELS[s.nivel] || s.nivel} · {s.grado} "{s.grupo}"</p>
+                    <p className={`font-semibold text-sm truncate ${dark ? 'text-white' : 'text-gray-900'}`}>{s.nombre} {s.apellido}</p>
+                    <p className="text-xs text-gray-400 truncate">{NIVEL_LABELS[s.nivel] || s.nivel} · {s.grado} "{s.grupo}"</p>
                   </div>
                   <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full ${s.st.color}`}>
                     <span className={`w-1.5 h-1.5 rounded-full ${s.st.dot}`} />{s.st.label}
@@ -1638,10 +1725,10 @@ export default function Admin() {
                         {n.status === 'sent' ? <CheckCircle className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className={`font-semibold text-sm ${dark ? 'text-white' : 'text-gray-900'}`}>
+                        <p className={`font-semibold text-sm truncate ${dark ? 'text-white' : 'text-gray-900'}`}>
                           {n.student?.nombre} {n.student?.apellido}
                         </p>
-                        <p className={`text-xs ${dark ? 'text-gray-400' : 'text-gray-500'}`}>
+                        <p className={`text-xs truncate ${dark ? 'text-gray-400' : 'text-gray-500'}`}>
                           {n.student?.nivel} · {n.student?.grado} · Tel: {n.phone}
                         </p>
                       </div>
@@ -1723,6 +1810,7 @@ export default function Admin() {
           onClose={() => setModalDetail(null)}
           onEdit={() => { setModalEdit(modalDetail); setModalDetail(null) }}
           onPay={() => registerPayment(modalDetail.id)}
+          paying={payingId === modalDetail.id}
         />
       )}
       {modalDelete && (
@@ -1730,6 +1818,7 @@ export default function Admin() {
           student={modalDelete}
           onConfirm={() => deleteStudent(modalDelete.id)}
           onClose={() => setModalDelete(null)}
+          deleting={deleting}
         />
       )}
       {modalPassword && <ChangePasswordModal onClose={() => setModalPassword(false)} showToast={showToast} />}

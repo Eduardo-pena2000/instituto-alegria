@@ -2,7 +2,9 @@ import { Link } from 'react-router-dom'
 import SEO from '../components/SEO'
 import {
   Users, ChevronRight, Phone, ArrowRight,
-  CheckCircle, Heart, Target, Sparkles
+  CheckCircle, Heart, Target, Sparkles,
+  BookOpen, GraduationCap, Monitor, FlaskConical,
+  Trophy, Palette, Utensils
 } from 'lucide-react'
 
 const levels = [
@@ -10,7 +12,7 @@ const levels = [
     title: 'Preescolar',
     ages: '1 – 6 años (incluye Maternal)',
     desc: 'Desarrollo integral a través del juego, la creatividad y la exploración. Preparamos a los pequeños para una vida de aprendizaje.',
-    img: 'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=600&q=80',
+    icon: Sparkles,
     color: 'from-pink-500 to-rose-600',
     bg: 'bg-pink-50',
     border: 'border-pink-200',
@@ -19,7 +21,7 @@ const levels = [
     title: 'Primaria',
     ages: '6 – 12 años (al 31 dic.)',
     desc: 'Formación académica sólida en un ambiente motivador. Fomentamos el pensamiento crítico y el amor por el conocimiento.',
-    img: 'https://images.unsplash.com/photo-1577896851231-70ef18881754?w=600&q=80',
+    icon: BookOpen,
     color: 'from-blue-500 to-indigo-600',
     bg: 'bg-blue-50',
     border: 'border-blue-200',
@@ -28,11 +30,20 @@ const levels = [
     title: 'Secundaria',
     ages: '12 – 15 años (al 31 dic.)',
     desc: 'Preparamos adolescentes para los retos del futuro con una educación integral, valores y habilidades para la vida.',
-    img: 'https://images.unsplash.com/photo-1509062522246-3755977927d7?w=600&q=80',
+    icon: GraduationCap,
     color: 'from-green-500 to-emerald-600',
     bg: 'bg-green-50',
     border: 'border-green-200',
   },
+]
+
+const facilities = [
+  { title: 'Aulas Multimedia', desc: 'Espacios climatizados con tecnología interactiva.', icon: Monitor, accent: 'bg-blue-50 text-blue-700' },
+  { title: 'Laboratorios de Ciencias', desc: 'Equipamiento moderno para prácticas de biología y química.', icon: FlaskConical, accent: 'bg-emerald-50 text-emerald-700' },
+  { title: 'Canchas Deportivas', desc: 'Áreas para fútbol, básquetbol y actividades físicas.', icon: Trophy, accent: 'bg-amber-50 text-amber-700' },
+  { title: 'Biblioteca Central', desc: 'Acervo actualizado y zonas de lectura silenciosa.', icon: BookOpen, accent: 'bg-indigo-50 text-indigo-700' },
+  { title: 'Talleres de Arte', desc: 'Fomentamos la creatividad plástica y musical.', icon: Palette, accent: 'bg-rose-50 text-rose-700' },
+  { title: 'Cafetería Saludable', desc: 'Menús balanceados supervisados por nutriólogos.', icon: Utensils, accent: 'bg-green-50 text-green-700' },
 ]
 
 const values = [
@@ -45,22 +56,17 @@ const values = [
 export default function Home() {
   return (
     <div className="pt-16 md:pt-20">
-      <SEO 
-        title="Inicio — Instituto Educativo Alegría" 
-        description="Educación bilingüe de calidad en Preescolar, Primaria y Secundaria. Formando el futuro con alegría y compromiso." 
+      <SEO
+        title="Inicio — Instituto Educativo Alegría"
+        description="Educación bilingüe de calidad en Preescolar, Primaria y Secundaria. Formando el futuro con alegría y compromiso."
       />
 
       {/* ── Hero ─────────────────────────────────── */}
-      <section className="relative min-h-[90vh] flex items-center overflow-hidden">
-        {/* Fondo fotográfico */}
-        <div
-          className="absolute inset-0 bg-cover bg-center"
-          style={{ backgroundImage: "url('https://images.unsplash.com/photo-1580582932707-520aed937b7b?w=1600&q=80')" }}
-        />
+      <section className="relative min-h-[85vh] flex items-center overflow-hidden">
         {/* Degradado diagonal marino → verde forestal (colores del logo) */}
         <div
           className="absolute inset-0"
-          style={{ background: 'linear-gradient(135deg, rgba(8,14,28,0.97) 0%, rgba(30,49,102,0.90) 50%, rgba(11,38,20,0.85) 100%)' }}
+          style={{ background: 'linear-gradient(135deg, rgba(8,14,28,0.98) 0%, rgba(30,49,102,0.96) 55%, rgba(11,38,20,0.94) 100%)' }}
         />
 
         {/* Barra izquierda verde forestal (acento del logo) */}
@@ -72,12 +78,11 @@ export default function Home() {
           style={{ backgroundImage: 'radial-gradient(circle, #ffffff 1.5px, transparent 1.5px)', backgroundSize: '28px 28px' }}
         />
 
-        <div className="relative max-w-7xl mx-auto px-5 sm:px-10 lg:px-16 py-24">
+        <div className="relative max-w-7xl mx-auto px-5 sm:px-10 lg:px-16 py-24 w-full">
           <div className="max-w-xl">
-
             {/* Badge verde forestal sólido */}
             <div className="inline-flex items-center gap-2 bg-[#166534] text-white text-xs font-bold px-5 py-2.5 rounded-full mb-8 shadow-lg tracking-widest uppercase">
-              <Sparkles className="w-3.5 h-3.5" />
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
               Bilingüe · Ciclo 2025–2026 · Inscripciones abiertas
             </div>
 
@@ -114,11 +119,9 @@ export default function Home() {
               >
                 Inscribirse ahora <ArrowRight className="w-5 h-5" />
               </Link>
-
             </div>
           </div>
         </div>
-
       </section>
 
       {/* ── Niveles ──────────────────────────────── */}
@@ -131,27 +134,35 @@ export default function Home() {
             </p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {levels.map((lvl) => (
-              <div key={lvl.title} className={`card group border ${lvl.border}`}>
-                <div className="relative h-52 overflow-hidden">
-                  <img src={lvl.img} alt={lvl.title} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-                  <div className={`absolute inset-0 bg-gradient-to-t ${lvl.color} opacity-60`} />
-                  <div className="absolute bottom-4 left-4">
-                    <h3 className="text-2xl font-bold text-white">{lvl.title}</h3>
-                    <p className="text-white/80 text-sm">{lvl.ages}</p>
+            {levels.map((lvl) => {
+              const LevelIcon = lvl.icon
+              return (
+                <div key={lvl.title} className={`card group border ${lvl.border}`}>
+                  <div className={`relative h-44 bg-gradient-to-br ${lvl.color} p-6 flex flex-col justify-between overflow-hidden`}>
+                    <div
+                      className="absolute inset-0 opacity-10"
+                      style={{ backgroundImage: 'radial-gradient(circle, #ffffff 1.5px, transparent 1.5px)', backgroundSize: '20px 20px' }}
+                    />
+                    <div className="relative w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-sm border border-white/25 flex items-center justify-center group-hover:scale-105 transition-transform duration-300">
+                      <LevelIcon className="w-6 h-6 text-white" />
+                    </div>
+                    <div className="relative">
+                      <h3 className="text-2xl font-bold text-white">{lvl.title}</h3>
+                      <p className="text-white/85 text-sm">{lvl.ages}</p>
+                    </div>
+                  </div>
+                  <div className={`p-6 ${lvl.bg}`}>
+                    <p className="text-gray-600 text-sm leading-relaxed mb-4">{lvl.desc}</p>
+                    <Link
+                      to="/niveles"
+                      className="text-primary-700 font-semibold text-sm flex items-center gap-1 hover:gap-2 transition-all"
+                    >
+                      Ver más <ChevronRight className="w-4 h-4" />
+                    </Link>
                   </div>
                 </div>
-                <div className={`p-6 ${lvl.bg}`}>
-                  <p className="text-gray-600 text-sm leading-relaxed mb-4">{lvl.desc}</p>
-                  <Link
-                    to="/niveles"
-                    className="text-primary-700 font-semibold text-sm flex items-center gap-1 hover:gap-2 transition-all"
-                  >
-                    Ver más <ChevronRight className="w-4 h-4" />
-                  </Link>
-                </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
           <div className="text-center mt-10">
             <Link to="/niveles" className="btn-primary inline-flex items-center gap-2">
@@ -171,22 +182,13 @@ export default function Home() {
             </p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {[
-              { title: 'Aulas Multimedia', desc: 'Espacios climatizados con tecnología interactiva.', img: 'https://images.unsplash.com/photo-1577896851231-70ef18881754?w=600&q=80' },
-              { title: 'Laboratorios de Ciencias', desc: 'Equipamiento moderno para prácticas de biología y química.', img: 'https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=600&q=80' },
-              { title: 'Canchas Deportivas', desc: 'Áreas para fútbol, básquetbol y actividades físicas.', img: 'https://images.unsplash.com/photo-1526676037777-05a232554f77?w=600&q=80' },
-              { title: 'Biblioteca Central', desc: 'Acervo actualizado y zonas de lectura silenciosa.', img: 'https://images.unsplash.com/photo-1521587760476-6c12a4b040da?w=600&q=80' },
-              { title: 'Talleres de Arte', desc: 'Fomentamos la creatividad plástica y musical.', img: 'https://images.unsplash.com/photo-1460661419201-fd4cecdf8a8b?w=600&q=80' },
-              { title: 'Cafetería Saludable', desc: 'Menús balanceados supervisados por nutriólogos.', img: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=600&q=80' },
-            ].map((facility) => (
-              <div key={facility.title} className="group relative rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all h-64">
-                <img src={facility.img} alt={facility.title} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#1e3166]/90 via-[#1e3166]/40 to-transparent flex flex-col justify-end p-6">
-                  <h3 className="text-xl font-bold text-white mb-1">{facility.title}</h3>
-                  <p className="text-blue-100/90 text-sm transform translate-y-0 opacity-100 sm:translate-y-4 sm:opacity-0 sm:group-hover:translate-y-0 sm:group-hover:opacity-100 transition-all duration-300">
-                    {facility.desc}
-                  </p>
+            {facilities.map(({ title, desc, icon: Icon, accent }) => (
+              <div key={title} className="card p-6 hover:-translate-y-1 transition-all duration-300 border border-gray-100">
+                <div className={`w-12 h-12 rounded-2xl ${accent} flex items-center justify-center mb-4`}>
+                  <Icon className="w-6 h-6" />
                 </div>
+                <h3 className="text-lg font-bold text-gray-900 mb-1.5">{title}</h3>
+                <p className="text-gray-500 text-sm leading-relaxed">{desc}</p>
               </div>
             ))}
           </div>
@@ -194,9 +196,9 @@ export default function Home() {
       </section>
 
       {/* ── Values ───────────────────────────────── */}
-      <section className="py-20">
+      <section className="py-20 bg-gray-50/60">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-center">
             <div>
               <h2 className="section-title text-left">¿Por qué elegir el Instituto Alegría?</h2>
               <p className="text-gray-500 mb-8">
@@ -205,7 +207,7 @@ export default function Home() {
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {values.map(({ icon: Icon, title, desc }) => (
-                  <div key={title} className="flex items-start gap-3 p-4 rounded-xl bg-gray-50 hover:bg-primary-50 transition-colors">
+                  <div key={title} className="flex items-start gap-3 p-4 rounded-xl bg-white border border-gray-100 hover:bg-primary-50 transition-colors">
                     <div className="w-10 h-10 bg-primary-100 rounded-xl flex items-center justify-center shrink-0">
                       <Icon className="w-5 h-5 text-primary-700" />
                     </div>
@@ -221,17 +223,35 @@ export default function Home() {
                 <Link to="/admisiones" className="btn-primary">Solicitar inscripción</Link>
               </div>
             </div>
-            <div className="relative">
-              <img
-                src="https://images.unsplash.com/photo-1544717305-996b815c338c?w=700&q=80"
-                alt="Instalaciones escolares"
-                loading="lazy"
-                className="rounded-2xl shadow-2xl w-full object-cover h-96"
+
+            <div className="relative rounded-3xl p-8 sm:p-10 text-white shadow-2xl overflow-hidden" style={{ background: 'linear-gradient(135deg, #0e1630 0%, #1e3166 55%, #166534 100%)' }}>
+              <div
+                className="absolute inset-0 opacity-[0.05]"
+                style={{ backgroundImage: 'radial-gradient(circle, #ffffff 1.5px, transparent 1.5px)', backgroundSize: '24px 24px' }}
               />
-              <div className="absolute bottom-3 left-3 sm:-bottom-5 sm:-left-5 bg-[#166534] text-white p-4 rounded-2xl shadow-xl">
-                <CheckCircle className="w-6 h-6 mb-1" />
-                <p className="font-bold text-lg">Incorporado a la SEP</p>
-                <p className="text-xs text-green-100">Clave oficial certificada</p>
+              <div className="relative space-y-6">
+                <div className="flex items-center gap-4">
+                  <div className="w-16 h-16 rounded-2xl overflow-hidden ring-2 ring-white/20 shadow-lg shrink-0 bg-white">
+                    <img src="/logo.jpg" alt="Instituto Educativo Alegría" className="w-full h-full object-cover" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-extrabold">Instituto Educativo Alegría</h3>
+                    <p className="text-blue-200/80 text-xs uppercase tracking-widest mt-0.5">Valores para VIVIR</p>
+                  </div>
+                </div>
+
+                <div className="bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl p-5 flex items-start gap-3">
+                  <CheckCircle className="w-6 h-6 text-green-300 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold text-base">Incorporado a la SEP</p>
+                    <p className="text-xs text-blue-100/80 mt-0.5">Clave oficial certificada con validez oficial de estudios.</p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2 text-xs font-semibold">
+                  <span className="px-3 py-1.5 rounded-full bg-white/10 border border-white/15">Preescolar · Primaria · Secundaria</span>
+                  <span className="px-3 py-1.5 rounded-full bg-[#166534] border border-white/15">Educación Bilingüe</span>
+                </div>
               </div>
             </div>
           </div>
@@ -258,7 +278,6 @@ export default function Home() {
           </div>
         </div>
       </section>
-
     </div>
   )
 }
