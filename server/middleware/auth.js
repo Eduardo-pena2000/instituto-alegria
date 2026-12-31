@@ -21,21 +21,12 @@ export function parseCookies(cookieHeader) {
   return cookies
 }
 
-export function parseExpiryMs(exp) {
-  const match = String(exp || '').match(/^(\d+)(h|m|d)$/)
-  if (!match) return 8 * 60 * 60 * 1000
-  const [, n, unit] = match
-  const multipliers = { h: 3600000, m: 60000, d: 86400000 }
-  return parseInt(n, 10) * multipliers[unit]
-}
-
-export function getCookieOptions(maxAgeMs) {
+export function getCookieOptions() {
   return {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
     path: '/api',
-    ...(maxAgeMs !== undefined ? { maxAge: maxAgeMs } : {}),
   }
 }
 

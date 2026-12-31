@@ -7,7 +7,7 @@ import {
   ShieldCheck, Users, AlertTriangle, Bell, Download,
   MessageCircle, BarChart3, Calendar, Moon, Sun, Send, ArrowLeft, ShoppingBag
 } from 'lucide-react'
-import { apiFetch } from '../utils/auth'
+import { apiFetch, markSessionActive, shouldRestoreSession, clearLocalSession, logoutSession } from '../utils/auth'
 import { getTuitionStatus, fmtDate, getNextDueDate, localISODate } from '../utils/helpers'
 import { getCurrentTuition, NIVEL_LABELS, NIVEL_COLORS } from '../utils/constants'
 
@@ -134,6 +134,7 @@ function LoginScreen({ onLogin }) {
       if (!res.ok) {
         throw new Error('Credenciales incorrectas')
       }
+      markSessionActive('admin')
       onLogin()
     } catch {
       setErr('Usuario o contraseña incorrectos.')
@@ -716,18 +717,47 @@ export default function Admin() {
     }
   }, [])
 
-  /* Check active HttpOnly cookie session */
+  /* Check active HttpOnly cookie session (reload only; exit/back logs out) */
   useEffect(() => {
     let active = true
+    if (!shouldRestoreSession('admin')) {
+      logoutSession('admin').finally(() => {
+        if (active) setCheckingAuth(false)
+      })
+      return () => { active = false }
+    }
     apiFetch('/api/auth/admin/me')
       .then(res => {
-        if (active && res.ok) setAuth(true)
+        if (!active) return
+        if (res.ok) {
+          markSessionActive('admin')
+          setAuth(true)
+        } else {
+          clearLocalSession('admin')
+        }
       })
-      .catch(() => {})
+      .catch(() => {
+        if (active) clearLocalSession('admin')
+      })
       .finally(() => {
         if (active) setCheckingAuth(false)
       })
     return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    const onPageShow = (e) => {
+      if (!e.persisted) return
+      logoutSession('admin')
+      setAuth(false)
+      setStudents([])
+      setPaymentHistory([])
+      setStoreOrders([])
+      setNotifications([])
+      setAuditLogs([])
+    }
+    window.addEventListener('pageshow', onPageShow)
+    return () => window.removeEventListener('pageshow', onPageShow)
   }, [])
 
   /* Load data from API */
@@ -873,22 +903,10 @@ export default function Admin() {
       })
   }, [activeStudents])
 
-  const monthlyRevenueEstimate = useMemo(() => {
-    return (
-      levelCounts.preescolar * getCurrentTuition('preescolar').amount +
-      levelCounts.primaria * getCurrentTuition('primaria').amount +
-      levelCounts.secundaria * getCurrentTuition('secundaria').amount
-    )
-  }, [levelCounts])
-
   /* ── Auth ── */
   const login = () => setAuth(true)
   const logout = async () => {
-    try {
-      await apiFetch('/api/auth/admin/logout', { method: 'POST', body: '{}' })
-    } catch {
-      // Ignore network errors on logout
-    }
+    await logoutSession('admin')
     setAuth(false)
     setStudents([])
     setPaymentHistory([])
@@ -1516,45 +1534,23 @@ export default function Admin() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <div className={`${cardSurface} rounded-2xl shadow-sm border p-6`}>
-                <h3 className={`font-bold text-sm mb-4 ${dark ? 'text-white' : 'text-gray-900'}`}>Ingresos estimados</h3>
-                <div className="space-y-3">
-                  {['preescolar', 'primaria', 'secundaria'].map(n => {
-                    const count = levelCounts[n]
-                    return (
-                      <div key={n} className="flex justify-between items-center">
-                        <span className={`text-sm capitalize ${dark ? 'text-gray-300' : 'text-gray-600'}`}>{n} ({count})</span>
-                        <span className={`font-bold text-sm ${dark ? 'text-white' : 'text-gray-900'}`}>${(getCurrentTuition(n).amount * count).toLocaleString()}</span>
+            <div className={`${cardSurface} rounded-2xl shadow-sm border p-6`}>
+              <h3 className={`font-bold text-sm mb-4 ${dark ? 'text-white' : 'text-gray-900'}`}>Historial de pagos recientes</h3>
+              {paymentHistory.length === 0 ? (
+                <p className="text-center text-sm text-gray-400 py-8">No hay pagos registrados aún</p>
+              ) : (
+                <div className="space-y-2 max-h-64 overflow-y-auto">
+                  {paymentHistory.slice(0, 10).map(p => (
+                    <div key={p.id} className={`flex items-center justify-between p-3 rounded-xl ${dark ? 'bg-gray-700/50' : 'bg-gray-50'}`}>
+                      <div className="min-w-0 pr-2">
+                        <p className={`font-semibold text-sm truncate ${dark ? 'text-white' : 'text-gray-900'}`}>{p.studentName}</p>
+                        <p className="text-xs text-gray-400 truncate">{fmtDate(p.date)} · Folio #{p.folio}</p>
                       </div>
-                    )
-                  })}
-                  <hr className={dark ? 'border-gray-700' : 'border-gray-100'} />
-                  <div className="flex justify-between items-center">
-                    <span className="font-bold text-sm text-[#166534]">Total mensual</span>
-                    <span className="font-extrabold text-lg text-[#166534]">${monthlyRevenueEstimate.toLocaleString()}</span>
-                  </div>
+                      <span className="font-bold text-sm text-[#166534] shrink-0">${p.amount?.toLocaleString()}</span>
+                    </div>
+                  ))}
                 </div>
-              </div>
-
-              <div className={`lg:col-span-2 ${cardSurface} rounded-2xl shadow-sm border p-6`}>
-                <h3 className={`font-bold text-sm mb-4 ${dark ? 'text-white' : 'text-gray-900'}`}>Historial de pagos recientes</h3>
-                {paymentHistory.length === 0 ? (
-                  <p className="text-center text-sm text-gray-400 py-8">No hay pagos registrados aún</p>
-                ) : (
-                  <div className="space-y-2 max-h-64 overflow-y-auto">
-                    {paymentHistory.slice(0, 10).map(p => (
-                      <div key={p.id} className={`flex items-center justify-between p-3 rounded-xl ${dark ? 'bg-gray-700/50' : 'bg-gray-50'}`}>
-                        <div className="min-w-0 pr-2">
-                          <p className={`font-semibold text-sm truncate ${dark ? 'text-white' : 'text-gray-900'}`}>{p.studentName}</p>
-                          <p className="text-xs text-gray-400 truncate">{fmtDate(p.date)} · Folio #{p.folio}</p>
-                        </div>
-                        <span className="font-bold text-sm text-[#166534] shrink-0">${p.amount?.toLocaleString()}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+              )}
             </div>
 
             {/* Pedidos de Tienda (Uniformes y Libros) */}

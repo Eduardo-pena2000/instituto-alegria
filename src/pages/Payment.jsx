@@ -6,7 +6,7 @@ import {
   ArrowLeft, ShieldCheck, Calendar, Send
 } from 'lucide-react'
 import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js'
-import { apiFetch } from '../utils/auth'
+import { apiFetch, markSessionActive, shouldRestoreSession, clearLocalSession, logoutSession } from '../utils/auth'
 import { stripePromise } from '../lib/stripe'
 import { getTuitionStatus, fmtDate, getNextDueDate, fmtDateObj, localISODate } from '../utils/helpers'
 import { getCurrentTuition } from '../utils/constants'
@@ -139,25 +139,50 @@ export default function Payment() {
   const idempotencyKeyRef = useRef(crypto.randomUUID())
   const location = useLocation()
 
-  // Restore from Portal navigation or active HttpOnly parent cookie
+  // Restore from Portal navigation or active session (reload / Stripe return only)
   useEffect(() => {
     if (location.state?.fromPortal && location.state?.student) {
+      markSessionActive('parent')
       setSelected(location.state.student)
       setStep(2)
       return
     }
     let active = true
+    if (!shouldRestoreSession('parent')) {
+      logoutSession('parent')
+      return () => { active = false }
+    }
     apiFetch('/api/auth/parent/me')
       .then(r => (r.ok ? r.json() : null))
       .then(data => {
-        if (active && data?.student) {
+        if (!active) return
+        if (data?.student) {
+          markSessionActive('parent')
           setSelected(data.student)
           setStep(2)
+        } else {
+          clearLocalSession('parent')
         }
       })
-      .catch(() => {})
+      .catch(() => {
+        if (active) clearLocalSession('parent')
+      })
     return () => { active = false }
   }, [location.state])
+
+  useEffect(() => {
+    const onPageShow = (e) => {
+      if (!e.persisted) return
+      logoutSession('parent')
+      idempotencyKeyRef.current = crypto.randomUUID()
+      setStep(1)
+      setSelected(null)
+      setClientSecret(null)
+      setPaymentError('')
+    }
+    window.addEventListener('pageshow', onPageShow)
+    return () => window.removeEventListener('pageshow', onPageShow)
+  }, [])
 
   const identifyByCurp = async (e) => {
     e.preventDefault()
@@ -171,6 +196,7 @@ export default function Payment() {
       })
       const data = await res.json().catch(() => ({}))
       if (res.ok && data.student) {
+        markSessionActive('parent')
         idempotencyKeyRef.current = crypto.randomUUID()
         setSelected(data.student)
         setStep(2)
@@ -220,11 +246,7 @@ export default function Payment() {
   }
 
   const reset = async () => {
-    try {
-      await apiFetch('/api/auth/parent/logout', { method: 'POST', body: '{}' })
-    } catch {
-      // Ignore network errors on logout
-    }
+    await logoutSession('parent')
     idempotencyKeyRef.current = crypto.randomUUID()
     setStep(1)
     setSelected(null)

@@ -1,5 +1,6 @@
 import { Routes, Route, useLocation } from 'react-router-dom'
-import { useEffect, lazy, Suspense } from 'react'
+import { useEffect, useRef, lazy, Suspense } from 'react'
+import { hasSessionMarker, logoutSession } from './utils/auth'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
 import ErrorBoundary from './components/ErrorBoundary'
@@ -25,6 +26,28 @@ function ScrollToTop() {
   return null
 }
 
+function SessionGuard() {
+  const { pathname } = useLocation()
+  const prevPathRef = useRef(pathname)
+
+  useEffect(() => {
+    const prevPath = prevPathRef.current
+    prevPathRef.current = pathname
+    if (prevPath === pathname) return
+
+    if (prevPath === '/admin' && pathname !== '/admin' && hasSessionMarker('admin')) {
+      logoutSession('admin')
+    }
+
+    const parentRoutes = ['/portal', '/pago']
+    if (parentRoutes.includes(prevPath) && !parentRoutes.includes(pathname) && hasSessionMarker('parent')) {
+      logoutSession('parent')
+    }
+  }, [pathname])
+
+  return null
+}
+
 function PageLoader() {
   return (
     <div className="min-h-screen flex items-center justify-center">
@@ -43,6 +66,7 @@ export default function App() {
   return (
     <ErrorBoundary>
       <ScrollToTop />
+      <SessionGuard />
       {!isHiddenNav && <Navbar />}
       <main>
         <Suspense fallback={<PageLoader />}>

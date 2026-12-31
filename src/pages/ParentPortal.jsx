@@ -5,7 +5,7 @@ import {
   LogOut, AlertCircle, FileText, Calendar, CheckCircle,
   BookOpen, Shirt, ChevronDown, ChevronUp, ShoppingCart, Package, Bell
 } from 'lucide-react'
-import { apiFetch } from '../utils/auth'
+import { apiFetch, markSessionActive, shouldRestoreSession, clearLocalSession, logoutSession } from '../utils/auth'
 import { getTuitionStatus, fmtDate, getNextDueDate, fmtDateObj } from '../utils/helpers'
 import { getCurrentTuition, SCHOOL_CYCLE } from '../utils/constants'
 import { REQUISITOS } from '../utils/requisitosData'
@@ -32,6 +32,7 @@ function ParentLogin({ onLogin }) {
         throw new Error(data.error || 'CURP no encontrado')
       }
       const { student } = await res.json()
+      markSessionActive('parent')
       onLogin(student)
     } catch (err) {
       setError(err.message || 'CURP no encontrado. Por favor verifica los datos o contacta a la escuela.')
@@ -313,16 +314,43 @@ export default function ParentPortal() {
 
   useEffect(() => {
     let active = true
+    if (!shouldRestoreSession('parent')) {
+      logoutSession('parent').finally(() => {
+        if (active) setCheckingAuth(false)
+      })
+      return () => { active = false }
+    }
     apiFetch('/api/auth/parent/me')
       .then(r => (r.ok ? r.json() : null))
       .then(data => {
-        if (active && data?.student) setStudent(data.student)
+        if (!active) return
+        if (data?.student) {
+          markSessionActive('parent')
+          setStudent(data.student)
+        } else {
+          clearLocalSession('parent')
+        }
       })
-      .catch(() => {})
+      .catch(() => {
+        if (active) clearLocalSession('parent')
+      })
       .finally(() => {
         if (active) setCheckingAuth(false)
       })
     return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    const onPageShow = (e) => {
+      if (!e.persisted) return
+      logoutSession('parent')
+      setStudent(null)
+      setHistory([])
+      setReminders([])
+      setStoreCart({})
+    }
+    window.addEventListener('pageshow', onPageShow)
+    return () => window.removeEventListener('pageshow', onPageShow)
   }, [])
 
   useEffect(() => {
@@ -346,11 +374,7 @@ export default function ParentPortal() {
   }
 
   const logout = async () => {
-    try {
-      await apiFetch('/api/auth/parent/logout', { method: 'POST', body: '{}' })
-    } catch {
-      // Ignore network errors on logout
-    }
+    await logoutSession('parent')
     setStudent(null)
     setHistory([])
     setReminders([])

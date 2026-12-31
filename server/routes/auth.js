@@ -9,7 +9,6 @@ import {
   ADMIN_COOKIE,
   PARENT_COOKIE,
   getCookieOptions,
-  parseExpiryMs,
 } from '../middleware/auth.js'
 import { STUDENT_PARENT_SELECT } from '../shared/studentSelects.js'
 import { logAudit } from '../lib/audit.js'
@@ -56,7 +55,7 @@ router.post('/admin/login', async (req, res) => {
       { expiresIn, algorithm: 'HS256' }
     )
 
-    res.cookie(ADMIN_COOKIE, token, getCookieOptions(parseExpiryMs(expiresIn)))
+    res.cookie(ADMIN_COOKIE, token, getCookieOptions())
     await logAudit(req, { actor: admin.username, action: 'ADMIN_LOGIN' })
     res.json({ authenticated: true, expiresIn })
   } catch (err) {
@@ -89,7 +88,7 @@ router.post('/parent/login', async (req, res) => {
       { expiresIn: '24h', algorithm: 'HS256' }
     )
 
-    res.cookie(PARENT_COOKIE, token, getCookieOptions(24 * 60 * 60 * 1000))
+    res.cookie(PARENT_COOKIE, token, getCookieOptions())
     res.json({
       authenticated: true,
       expiresIn: '24h',
@@ -103,12 +102,14 @@ router.post('/parent/login', async (req, res) => {
 
 // GET /api/auth/admin/me
 router.get('/admin/me', authenticateAdmin, (req, res) => {
+  res.set('Cache-Control', 'no-store')
   res.json({ authenticated: true, username: req.user.username })
 })
 
 // GET /api/auth/parent/me
 router.get('/parent/me', authenticateParent, async (req, res) => {
   try {
+    res.set('Cache-Control', 'no-store')
     const student = await prisma.student.findUnique({
       where: { id: req.user.studentId },
       select: STUDENT_PARENT_SELECT,
