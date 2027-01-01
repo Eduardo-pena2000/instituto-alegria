@@ -47,6 +47,7 @@ const AUDIT_ACTION_META = {
   UPDATE_STORE_ORDER: { label: 'Pedido tienda', color: 'bg-cyan-100 text-cyan-700' },
   SEND_REMINDERS: { label: 'Recordatorios masivos', color: 'bg-teal-100 text-teal-700' },
   SEND_REMINDER: { label: 'Recordatorio individual', color: 'bg-teal-100 text-teal-700' },
+  SEND_TEST_WHATSAPP: { label: 'Prueba WhatsApp', color: 'bg-sky-100 text-sky-700' },
 }
 
 function csvCell(val) {
@@ -687,11 +688,14 @@ export default function Admin() {
   const [storeOrders, setStoreOrders] = useState([])
   const [notifications, setNotifications] = useState([])
   const [auditLogs, setAuditLogs] = useState([])
-  const [remindersEnabled, setRemindersEnabled] = useState(false)
+  const [twilioStatus, setTwilioStatus] = useState({ enabled: false, configured: false, hasTemplate: false, mxPrefix: '+52' })
   const [sendingReminders, setSendingReminders] = useState(false)
+  const [testPhone, setTestPhone] = useState('')
+  const [sendingTest, setSendingTest] = useState(false)
   const [payingId, setPayingId] = useState(null)
   const [deleting, setDeleting] = useState(false)
   const toastTimerRef = useRef(null)
+  const remindersEnabled = twilioStatus.enabled
 
   useEffect(() => {
     localStorage.setItem('iea_admin_dark', dark ? '1' : '0')
@@ -781,7 +785,12 @@ export default function Admin() {
         if (auditRes.ok) setAuditLogs(await auditRes.json())
         if (statusRes.ok) {
           const st = await statusRes.json()
-          setRemindersEnabled(Boolean(st.enabled))
+          setTwilioStatus({
+            enabled: Boolean(st.enabled),
+            configured: Boolean(st.configured),
+            hasTemplate: Boolean(st.hasTemplate),
+            mxPrefix: st.mxPrefix || '+52',
+          })
         }
       } catch (err) {
         console.error('Error loading data:', err)
@@ -1707,6 +1716,67 @@ export default function Admin() {
                   </p>
                 </div>
               )}
+
+              {/* Estado de configuración Railway + Prueba segura */}
+              <div className="mt-5 pt-5 border-t border-gray-100/80 dark:border-gray-700 space-y-4">
+                <div className="flex flex-wrap gap-2">
+                  <span className={`text-xs font-semibold px-3 py-1 rounded-full ${twilioStatus.configured ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
+                    Twilio: {twilioStatus.configured ? 'Configurado' : 'Sin configurar'}
+                  </span>
+                  <span className={`text-xs font-semibold px-3 py-1 rounded-full ${twilioStatus.hasTemplate ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>
+                    Plantilla Meta: {twilioStatus.hasTemplate ? 'Configurada' : 'Pendiente (solo Sandbox)'}
+                  </span>
+                  <span className={`text-xs font-semibold px-3 py-1 rounded-full ${remindersEnabled ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
+                    Automático: {remindersEnabled ? 'Activo (9:00 AM CDMX)' : 'Pausado'}
+                  </span>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault()
+                    if (!twilioStatus.configured || sendingTest) return
+                    setSendingTest(true)
+                    try {
+                      const res = await apiFetch('/api/notifications/test', {
+                        method: 'POST',
+                        body: JSON.stringify({ phone: testPhone }),
+                      })
+                      const data = await res.json().catch(() => ({}))
+                      if (res.ok) {
+                        showToast('Mensaje de prueba enviado por WhatsApp')
+                        setTestPhone('')
+                      } else {
+                        showToast(data.error || 'No se pudo enviar la prueba', 'error')
+                      }
+                    } catch {
+                      showToast('Error de conexión', 'error')
+                    } finally {
+                      setSendingTest(false)
+                    }
+                  }}
+                  className="flex flex-col sm:flex-row sm:items-center gap-2.5"
+                >
+                  <input
+                    type="tel"
+                    value={testPhone}
+                    onChange={e => setTestPhone(e.target.value)}
+                    placeholder="Tu número a 10 dígitos para prueba segura"
+                    disabled={!twilioStatus.configured || sendingTest}
+                    className={`flex-1 px-3.5 py-2 rounded-xl border text-base sm:text-sm outline-none transition-all disabled:opacity-50 ${inputSurface}`}
+                    required
+                  />
+                  <button
+                    type="submit"
+                    disabled={!twilioStatus.configured || sendingTest}
+                    className="px-4 py-2 rounded-xl bg-[#1e3166] hover:bg-[#162550] disabled:bg-gray-400 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap"
+                  >
+                    {sendingTest ? 'Enviando prueba...' : 'Enviar prueba a mi número'}
+                  </button>
+                </form>
+                <p className={`text-[11px] ${dark ? 'text-gray-400' : 'text-gray-500'}`}>
+                  Prueba segura a un solo número: nunca envía mensajes a padres ni alumnos registrados.
+                </p>
+              </div>
             </div>
 
             <div className={`${cardSurface} rounded-2xl shadow-sm border p-6`}>

@@ -1,7 +1,8 @@
 import { Router } from 'express'
+import { z } from 'zod'
 import prisma from '../lib/prisma.js'
 import { authenticateAdmin, authenticateAny } from '../middleware/auth.js'
-import { sendWhatsAppReminder } from '../services/whatsapp.js'
+import { sendWhatsAppReminder, sendTestWhatsApp, getTwilioConfigStatus } from '../services/whatsapp.js'
 import { getTuitionStatus, getMexicoStartOfMonth } from '../shared/helpers.js'
 import { checkAndSendReminders } from '../jobs/tuitionReminders.js'
 import { logAudit } from '../lib/audit.js'
@@ -10,9 +11,39 @@ const router = Router()
 
 const isRemindersEnabled = () => process.env.ENABLE_WHATSAPP_REMINDERS === 'true'
 
+const TestWhatsAppSchema = z.object({
+  phone: z.string().trim().min(10).max(20),
+})
+
 // GET /api/notifications/status — admin only
 router.get('/status', authenticateAdmin, (_req, res) => {
-  res.json({ enabled: isRemindersEnabled() })
+  res.json({
+    enabled: isRemindersEnabled(),
+    ...getTwilioConfigStatus(),
+  })
+})
+
+// POST /api/notifications/test — safe single-number test (never touches student data)
+router.post('/test', authenticateAdmin, async (req, res) => {
+  const parsed = TestWhatsAppSchema.safeParse(req.body)
+  if (!parsed.success) {
+    return res.status(400).json({ error: 'Ingresa un número válido de 10 dígitos' })
+  }
+
+  const result = await sendTestWhatsApp(parsed.data.phone)
+  const digits = parsed.data.phone.replace(/\D/g, '')
+  const maskedPhone = digits.length >= 4 ? `***${digits.slice(-4)}` : '****'
+
+  await logAudit(req, {
+    action: 'SEND_TEST_WHATSAPP',
+    target: `Prueba a ${maskedPhone}`,
+    details: result.success ? `SID: ${result.messageSid}` : `Fallido: ${result.error}`,
+  })
+
+  if (result.success) {
+    return res.json({ message: 'Mensaje de prueba enviado', messageSid: result.messageSid })
+  }
+  return res.status(400).json({ error: result.error || 'No se pudo enviar el mensaje de prueba' })
 })
 
 // GET /api/notifications/student/:studentId — parent (own student only) or admin
