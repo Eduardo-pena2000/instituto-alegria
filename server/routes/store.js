@@ -45,7 +45,7 @@ const UpdateStatusSchema = z.object({
   status: z.enum(['pending', 'delivered', 'cancelled']),
 })
 
-function buildVerifiedOrderItems(items) {
+export function buildVerifiedOrderItems(items) {
   let totalCents = 0
   const verifiedItems = []
 
@@ -76,6 +76,38 @@ function buildVerifiedOrderItems(items) {
   }
 
   return { totalCents, verifiedItems }
+}
+
+export function reconstructStoreItemsFromMetadata(metadata = {}, amountCents = 0) {
+  if (metadata.itemsCompact) {
+    try {
+      const compact = JSON.parse(metadata.itemsCompact)
+      if (Array.isArray(compact) && compact.length > 0) {
+        const mapped = compact.map(c => ({
+          id: c.id,
+          qty: Number(c.q) || 1,
+          selectedSize: c.s || null,
+        }))
+        const rebuilt = buildVerifiedOrderItems(mapped)
+        if (!rebuilt.error && rebuilt.verifiedItems.length > 0) {
+          return rebuilt.verifiedItems
+        }
+      }
+    } catch {
+      // Fall through to summary item
+    }
+  }
+
+  return [
+    {
+      id: 'store-webhook',
+      name: metadata.items || 'Compra en Tienda Escolar',
+      price: Math.round((Number(amountCents) || 0) / 100),
+      image: '🛍️',
+      qty: 1,
+      selectedSize: null,
+    },
+  ]
 }
 
 // POST /api/store/create-payment-intent
@@ -122,6 +154,14 @@ router.post('/create-payment-intent', authenticateAny, async (req, res) => {
       .map(i => `${i.name}${i.selectedSize ? ` (${i.selectedSize})` : ''} ×${i.qty}`)
       .join(', ')
 
+    const compactPayload = JSON.stringify(
+      verifiedItems.map(i => ({
+        id: i.id,
+        q: i.qty,
+        ...(i.selectedSize ? { s: i.selectedSize } : {}),
+      }))
+    )
+
     const stripeOptions = idempotencyKey ? { idempotencyKey } : undefined
 
     const paymentIntent = await stripe.paymentIntents.create({
@@ -133,6 +173,7 @@ router.post('/create-payment-intent', authenticateAny, async (req, res) => {
         studentName: resolvedStudentName,
         studentId: studentId || '',
         items: itemsSummary.slice(0, 500),
+        ...(compactPayload.length <= 500 ? { itemsCompact: compactPayload } : {}),
         itemCount: items.length.toString(),
       },
       description: `Tienda Escolar — ${resolvedStudentName} — ${items.length} artículo(s)`,

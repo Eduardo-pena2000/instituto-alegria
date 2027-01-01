@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom'
 import SEO from '../components/SEO'
+import EventsCarousel from '../components/EventsCarousel'
+import { EVENT_PHOTOS } from '../utils/galleryData'
 import { Target, Eye, Heart, Users, Award, BookOpen, Leaf, Shield, Star, ArrowRight, GraduationCap } from 'lucide-react'
 
 const team = [
@@ -157,8 +159,26 @@ export default function About() {
         </div>
       </section>
 
-      {/* Team */}
+      {/* Comunidad en Imágenes */}
       <section className="py-20 bg-gray-50">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center mb-12">
+            <h2 className="section-title">Nuestra Comunidad en Imágenes</h2>
+            <p className="section-subtitle">
+              Así vivimos la educación bilingüe, el trabajo en equipo y la participación de nuestras familias.
+            </p>
+          </div>
+          <EventsCarousel photos={EVENT_PHOTOS} />
+          <div className="text-center mt-8">
+            <Link to="/galeria" className="btn-outline inline-flex items-center gap-2 text-sm">
+              Ver galería completa <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Team */}
+      <section className="py-20 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-14">
             <h2 className="section-title">Nuestro Equipo Directivo</h2>

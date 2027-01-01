@@ -1,14 +1,13 @@
 import prisma from '../lib/prisma.js'
 import { sendWhatsAppReminder } from '../services/whatsapp.js'
-import { getTuitionStatus } from '../shared/helpers.js'
+import { getTuitionStatus, getMexicoStartOfMonth } from '../shared/helpers.js'
 
 const BATCH_SIZE = 5
 
 export async function checkAndSendReminders() {
   console.log(`[${new Date().toISOString()}] Checking monthly tuition reminders...`)
 
-  const now = new Date()
-  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1)
+  const startOfMonth = getMexicoStartOfMonth()
 
   const [students, monthNotifications] = await Promise.all([
     prisma.student.findMany({

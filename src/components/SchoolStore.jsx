@@ -64,27 +64,28 @@ function StoreCheckoutForm({ total, items, studentId, onSuccess, onBack }) {
     }
 
     if (paymentIntent && paymentIntent.status === 'succeeded') {
-      try {
-        const payloadItems = items.map(item => ({
-          id: item.id,
-          qty: item.qty,
-          selectedSize: item.selectedSize || null,
-        }))
-        const res = await apiFetch('/api/store/record-order', {
-          method: 'POST',
-          body: JSON.stringify({
-            studentId,
-            items: payloadItems,
-            stripePaymentId: paymentIntent.id,
-          }),
-        })
-        if (!res.ok) {
-          console.error('Failed to record store order:', res.status)
+      const payloadItems = items.map(item => ({
+        id: item.id,
+        qty: item.qty,
+        selectedSize: item.selectedSize || null,
+      }))
+      let recorded = false
+      for (let attempt = 0; attempt < 2 && !recorded; attempt++) {
+        try {
+          const res = await apiFetch('/api/store/record-order', {
+            method: 'POST',
+            body: JSON.stringify({
+              studentId,
+              items: payloadItems,
+              stripePaymentId: paymentIntent.id,
+            }),
+          })
+          if (res.ok) recorded = true
+        } catch {
+          // Retry once on transient network error
         }
-      } catch (err) {
-        console.error('Failed to record order:', err)
       }
-      onSuccess(paymentIntent.id)
+      onSuccess(paymentIntent.id, !recorded)
     } else {
       setError('El pago no pudo completarse. Intenta de nuevo.')
       setProcessing(false)
@@ -155,6 +156,7 @@ export default function SchoolStore({ nivel, studentName, studentId, cart, setCa
   const [uniformFilter, setUniformFilter] = useState('todos')
   const [checkout, setCheckout] = useState(false)
   const [orderDone, setOrderDone] = useState(false)
+  const [lastOrderInfo, setLastOrderInfo] = useState(null)
   const [clientSecret, setClientSecret] = useState(null)
   const [paymentStep, setPaymentStep] = useState('summary') // 'summary' | 'stripe'
   const [paymentError, setPaymentError] = useState('')
@@ -263,8 +265,9 @@ export default function SchoolStore({ nivel, studentName, studentId, cart, setCa
     }
   }
 
-  const handlePaymentSuccess = () => {
+  const handlePaymentSuccess = (paymentId, recordPending = false) => {
     idempotencyKeyRef.current = crypto.randomUUID()
+    setLastOrderInfo({ paymentId, recordPending })
     setOrderDone(true)
     setClientSecret(null)
     setPaymentStep('summary')
@@ -284,11 +287,16 @@ export default function SchoolStore({ nivel, studentName, studentId, cart, setCa
         <p className="text-gray-500 mb-1 max-w-sm mx-auto">
           Tu compra de artículos escolares para <strong className="text-gray-700">{studentName}</strong> ha sido pagada correctamente.
         </p>
+        {lastOrderInfo?.recordPending && (
+          <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 max-w-md mx-auto my-3">
+            Tu pago en Stripe fue aprobado (Ref: <span className="font-mono">{lastOrderInfo.paymentId}</span>). El pedido se sincronizará automáticamente en unos segundos.
+          </p>
+        )}
         <p className="text-sm text-gray-400 mb-8">
           Te enviaremos un correo con los detalles y coordinaremos la entrega.
         </p>
         <button
-          onClick={() => { setOrderDone(false); clearCart(); setCheckout(false) }}
+          onClick={() => { setOrderDone(false); setLastOrderInfo(null); clearCart(); setCheckout(false) }}
           className="inline-flex items-center gap-2 text-white font-bold py-3 px-6 rounded-xl shadow-lg hover:shadow-xl transition-all"
           style={{ background: 'linear-gradient(135deg, #1e3166 0%, #166534 100%)' }}
         >

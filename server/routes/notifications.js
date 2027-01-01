@@ -2,7 +2,7 @@ import { Router } from 'express'
 import prisma from '../lib/prisma.js'
 import { authenticateAdmin, authenticateAny } from '../middleware/auth.js'
 import { sendWhatsAppReminder } from '../services/whatsapp.js'
-import { getTuitionStatus } from '../shared/helpers.js'
+import { getTuitionStatus, getMexicoStartOfMonth } from '../shared/helpers.js'
 import { checkAndSendReminders } from '../jobs/tuitionReminders.js'
 import { logAudit } from '../lib/audit.js'
 
@@ -60,8 +60,7 @@ router.get('/', authenticateAdmin, async (req, res) => {
 // GET /api/notifications/pending — students needing a monthly reminder (admin only)
 router.get('/pending', authenticateAdmin, async (req, res) => {
   try {
-    const now = new Date()
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1)
+    const startOfMonth = getMexicoStartOfMonth()
 
     const [students, monthNotifications] = await Promise.all([
       prisma.student.findMany({

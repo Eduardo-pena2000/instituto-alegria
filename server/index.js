@@ -21,7 +21,7 @@ import studentRoutes from './routes/students.js'
 import paymentRoutes from './routes/payments.js'
 import contactRoutes from './routes/contact.js'
 import notificationRoutes from './routes/notifications.js'
-import storeRoutes from './routes/store.js'
+import storeRoutes, { reconstructStoreItemsFromMetadata } from './routes/store.js'
 import auditRoutes from './routes/audit.js'
 import { checkAndSendReminders } from './jobs/tuitionReminders.js'
 import { authenticateAny } from './middleware/auth.js'
@@ -194,6 +194,44 @@ app.post('/api/webhook', express.raw({ type: 'application/json' }), async (req, 
       }
     } else if (intent.metadata.type === 'store_purchase') {
       console.log(`Webhook: Compra de tienda recibida (${intent.id})`)
+      const studentId = intent.metadata.studentId
+      if (studentId) {
+        try {
+          const existing = await prisma.storeOrder.findUnique({
+            where: { stripePaymentId: intent.id },
+          })
+          if (existing) {
+            console.log(`Webhook: Pedido de tienda ya registrado (${intent.id})`)
+          } else {
+            const student = await prisma.student.findUnique({
+              where: { id: studentId },
+              select: { id: true, nombre: true, apellido: true },
+            })
+            if (student) {
+              const items = reconstructStoreItemsFromMetadata(intent.metadata, intent.amount)
+              await prisma.storeOrder.create({
+                data: {
+                  studentId: student.id,
+                  studentName: `${student.nombre} ${student.apellido}`,
+                  items,
+                  totalCents: intent.amount,
+                  status: 'pending',
+                  stripePaymentId: intent.id,
+                  date: localISODate(),
+                },
+              })
+              console.log(`Webhook: Pedido de tienda registrado exitosamente (${intent.id})`)
+            }
+          }
+        } catch (err) {
+          if (err.code === 'P2002') {
+            console.log(`Webhook: Pedido duplicado evitado (${intent.id})`)
+          } else {
+            console.error('Webhook store DB error:', err)
+            return res.status(500).json({ error: 'Database error processing store webhook' })
+          }
+        }
+      }
     }
   }
 

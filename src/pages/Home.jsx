@@ -53,12 +53,24 @@ const values = [
   { icon: Users, title: 'Comunidad unida', desc: 'Familia educativa comprometida.' },
 ]
 
+const schoolJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'School',
+  name: 'Instituto Educativo Alegría',
+  alternateName: 'Instituto Educativo Alegría Bilingüe',
+  url: 'https://instituto-alegria.com/',
+  logo: 'https://instituto-alegria.com/logo.jpg',
+  description: 'Educación bilingüe de calidad en Preescolar, Primaria y Secundaria. Formando estudiantes con valores y excelencia académica.',
+  sameAs: ['https://www.facebook.com/InstitutoEducativoAlegria'],
+}
+
 export default function Home() {
   return (
     <div className="pt-16 md:pt-20">
       <SEO
         title="Inicio — Instituto Educativo Alegría"
         description="Educación bilingüe de calidad en Preescolar, Primaria y Secundaria. Formando el futuro con alegría y compromiso."
+        jsonLd={schoolJsonLd}
       />
 
       {/* ── Hero ─────────────────────────────────── */}

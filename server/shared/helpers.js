@@ -1,13 +1,35 @@
 /**
  * Shared helper functions for the server.
- * These are the server-side equivalents of src/utils/helpers.js
+ * All calendar dates use America/Mexico_City timezone so Railway (UTC) never drifts.
  */
 
+export const MEXICO_TZ = 'America/Mexico_City'
+
+const mxDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: MEXICO_TZ,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+export function getMexicoDateParts(date = new Date()) {
+  const parts = mxDateFormatter.formatToParts(date)
+  const map = {}
+  for (const p of parts) {
+    if (p.type !== 'literal') map[p.type] = parseInt(p.value, 10)
+  }
+  return { year: map.year, month: map.month, day: map.day }
+}
+
 export function localISODate(date = new Date()) {
-  const y = date.getFullYear()
-  const m = String(date.getMonth() + 1).padStart(2, '0')
-  const d = String(date.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
+  const { year, month, day } = getMexicoDateParts(date)
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+}
+
+export function getMexicoStartOfMonth(date = new Date()) {
+  const { year, month } = getMexicoDateParts(date)
+  // Mexico City is permanently UTC-6 (no DST since 2022)
+  return new Date(`${year}-${String(month).padStart(2, '0')}-01T00:00:00-06:00`)
 }
 
 export function parseISODate(iso) {
@@ -25,8 +47,8 @@ export function getTuitionStatus(ultimoPago) {
   if (!base) return { label: 'VENCIDA', type: 'vencida' }
 
   const venc = new Date(base.getFullYear(), base.getMonth(), base.getDate() + 30)
-  const now = new Date()
-  const hoy = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const { year, month, day } = getMexicoDateParts()
+  const hoy = new Date(year, month - 1, day)
   const diff = Math.ceil((venc - hoy) / (1000 * 60 * 60 * 24))
 
   if (hoy > venc) return { label: 'VENCIDA', type: 'vencida' }
@@ -44,12 +66,12 @@ export function fmtDate(iso) {
 }
 
 export function daysAgo(n) {
-  const d = new Date()
-  d.setDate(d.getDate() - n)
+  const { year, month, day } = getMexicoDateParts()
+  const d = new Date(year, month - 1, day - n)
   const y = d.getFullYear()
   const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
+  const dd = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${dd}`
 }
 
 export function normalizeMexicanPhone(raw) {
